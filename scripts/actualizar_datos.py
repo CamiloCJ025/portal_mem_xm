@@ -319,6 +319,26 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
     cbm, _, cb_aa = vm(CBS)
     rk_cb, rk_vb, rk_vc = (ranking(tx[k], nombres) for k in ("cb", "vb", "vc"))
 
+    # ---------------- explorador de agentes: series mensuales por código SIC (el portal filtra y ordena)
+    def por_agente(df, col_ag):
+        d = df[df[col_ag].astype(str) != ""]
+        d = d.assign(mes=d["Date"].dt.to_period("M"), ag=d[col_ag].astype(str).str.upper())
+        return d[d["mes"].isin(meses)].groupby(["ag", "mes"])["gwh"].sum().unstack().reindex(columns=idx12)
+    mat = {"gen": por_agente(g12, "agente"), "cb": por_agente(tx["cb"], "codigo"), "vb": por_agente(tx["vb"], "codigo"),
+           "vc": por_agente(tx["vc"], "codigo")}
+    codigos = sorted(set().union(*[set(m.index) for m in mat.values()]))
+    act = {"GENERA": "Generación", "COMERCIALIZ": "Comercialización", "DISTRIB": "Distribución", "TRANSMI": "Transmisión"}
+    agentes_x = []
+    for c in codigos:
+        fila = {"c": c, "n": nombres.get(c, c), "g": grupos.get(c[:3], c[:3]),
+                "a": next((v for k, v in act.items() if str(actividad.get(c, "")).startswith(k)), "Otra")}
+        for k, m in mat.items():
+            v = m.loc[c].tolist() if c in m.index else [None] * 12
+            if any(x and x > 0 for x in v if x == x):
+                fila[k] = [r(x, 1) if x == x else 0 for x in v]
+        if len(fila) > 4:
+            agentes_x.append(fila)
+
     # ---------------- contratos futuros (SIMEM 178428)
     fwd = {"x": [], "ppp": [], "p5": [], "p95": [], "publicacion": None}
     if not fw.empty and {"FechaPublicacion", "FechaProyectada"} <= set(fw.columns):
@@ -419,6 +439,7 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
                     "pct": [r(APO.get(p, np.nan) / MED.get(p, np.nan) * 100, 0) for p in idx12]},
         "generacion": {"x": X12, "fuentes": {f: serie(gf[f], idx12, 0) for f in fuentes},
                        "participacion": {f: r(part.get(f, 0), 1) for f in fuentes}},
+        "agentes": agentes_x,
         "generadores": {"ranking": rk_gen, "hhi": r(hhi, 0), "cr3": r(cr3, 1), "grupos": top_grupos},
         "bolsa": {"x": X12, "gwh": serie(CBS, idx12, 0), "cop": serie(CBC, idx12, 1), "compradores": rk_cb, "vendedores": rk_vb},
         "contratos": {"x": X12, "ventas": serie(VCS, idx12, 0), "demanda": serie(DCOM, idx12, 0), "cobertura": serie(COB, idx12, 1),
