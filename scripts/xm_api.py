@@ -1,0 +1,130 @@
+"""Clientes de las API públicas de XM: Sinergox (servapibi.xm.com.co) y SIMEM (simem.co).
+
+Sinergox: POST https://servapibi.xm.com.co/{hourly|daily|monthly|lists} con
+{"MetricId", "StartDate", "EndDate", "Entity", "Filter"}; el rango se parte en tramos mensuales (mismo protocolo que
+pydataxm.ReadDB). SIMEM: GET https://www.simem.co/backend-files/api/PublicData?startDate&endDate&datasetId
+(result.records). Ninguna de las dos pide credenciales.
+"""
+from __future__ import annotations
+
+import logging
+import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, timedelta
+
+import pandas as pd
+import requests
+
+log = logging.getLogger(__name__)
+
+URL_XM = "https://servapibi.xm.com.co"
+URL_SIMEM = "https://www.simem.co/backend-files/api/PublicData"
+RUTAS = {"hourly": "HourlyEntities", "daily": "DailyEntities", "monthly": "MonthlyEntities"}
+HORAS = [f"Values_Hour{h:02d}" for h in range(1, 25)]
+
+
+def tramos(ini: date, fin: date, paso: int = 1) -> list[tuple[date, date]]:
+    """[ini, fin] en tramos de `paso` meses."""
+    out, cur = [], ini
+    while cur <= fin:
+        sig = (pd.Timestamp(cur).replace(day=1) + pd.DateOffset(months=paso)).date()
+        out.append((cur, min(sig - timedelta(days=1), fin)))
+        cur = sig
+    return out
+
+
+class XM:
+    def __init__(self, hilos: int = 6):
+        self.hilos = hilos
+        self.s = requests.Session()
+        self.s.headers.update({"Content-Type": "application/json", "Accept": "application/json"})
+
+    def _post(self, ruta: str, cuerpo: dict) -> dict:
+        for intento in range(5):
+            try:
+                r = self.s.post(f"{URL_XM}/{ruta}", json=cuerpo, timeout=180)
+                r.raise_for_status()
+                return r.json()
+            except (requests.RequestException, ValueError) as exc:
+                log.warning("XM %s %s %s (%s); reintento %d", ruta, cuerpo.get("MetricId"), cuerpo.get("StartDate"), exc, intento + 1)
+                time.sleep(2 ** intento)
+        log.error("XM sin respuesta: %s", cuerpo)
+        return {}
+
+    def tramo(self, ruta: str, metrica: str, entidad: str, a: date, b: date) -> pd.DataFrame:
+        """Respuesta cruda de un tramo, aplanada como pydataxm (columnas Values_*, Value, Name, Date)."""
+        d = self._post(ruta, {"MetricId": metrica, "StartDate": str(a), "EndDate": str(b), "Entity": entidad, "Filter": []})
+        items = d.get("Items") or []
+        if not items:
+            return pd.DataFrame()
+        return pd.json_normalize(items, RUTAS[ruta], "Date", sep="_")
+
+    def _rango(self, ruta, metrica, entidad, ini, fin) -> pd.DataFrame:
+        with ThreadPoolExecutor(self.hilos) as ex:
+            partes = list(ex.map(lambda t: self.tramo(ruta, metrica, entidad, *t), tramos(ini, fin)))
+        partes = [p for p in partes if not p.empty]
+        if not partes:
+            return pd.DataFrame()
+        df = pd.concat(partes, ignore_index=True)
+        df["Date"] = pd.to_datetime(df["Date"], errors="coerce")
+        return df
+
+    def horaria(self, metrica, entidad, ini, fin, agregacion="sum") -> pd.DataFrame:
+        """-> [Date, codigo, valor, max_h, min_h] diario."""
+        df = self._rango("hourly", metrica, entidad, ini, fin)
+        if df.empty:
+            return pd.DataFrame(columns=["Date", "codigo", "valor", "max_h", "min_h"])
+        h = df[[c for c in HORAS if c in df]].apply(pd.to_numeric, errors="coerce")
+        out = pd.DataFrame({"Date": df["Date"], "codigo": df.get("Values_code", "Sistema"),
+                            "valor": h.sum(axis=1, min_count=1) if agregacion == "sum" else h.mean(axis=1),
+                            "max_h": h.max(axis=1), "min_h": h.min(axis=1)})
+        return out.dropna(subset=["valor"]).sort_values("Date").reset_index(drop=True)
+
+    def diaria(self, metrica, entidad, ini, fin, ruta="daily") -> pd.DataFrame:
+        """-> [Date, codigo, valor]."""
+        df = self._rango(ruta, metrica, entidad, ini, fin)
+        if df.empty:
+            return pd.DataFrame(columns=["Date", "codigo", "valor"])
+        cod = df["Values_code"] if "Values_code" in df else df.get("Name", df.get("Code", pd.Series("Sistema", index=df.index)))
+        val = df["Value"] if "Value" in df else df.get("Values_Value")
+        out = pd.DataFrame({"Date": df["Date"], "codigo": cod, "valor": pd.to_numeric(val, errors="coerce")})
+        return out.dropna(subset=["valor"]).sort_values("Date").reset_index(drop=True)
+
+    def mensual(self, metrica, entidad, ini, fin) -> pd.DataFrame:
+        return self.diaria(metrica, entidad, ini, fin, ruta="monthly")
+
+    def listado(self, metrica: str) -> pd.DataFrame:
+        d = self._post("lists", {"MetricId": metrica, "Entity": "Sistema"})
+        items = d.get("Items") or []
+        if not items:
+            return pd.DataFrame()
+        df = pd.json_normalize(items, "ListEntities", "Date", sep="_")
+        df.columns = [c.replace("Values_", "") for c in df.columns]
+        return df
+
+    def ultima_fecha(self, metrica: str, dias: int = 40) -> date | None:
+        fin = date.today()
+        ruta = "hourly" if metrica in ("PrecBolsNaci", "CompBolsNaciEner") else "daily"
+        df = self._rango(ruta, metrica, "Sistema", fin - timedelta(days=dias), fin)
+        return None if df.empty else df["Date"].max().date()
+
+
+class SIMEM:
+    def __init__(self):
+        self.s = requests.Session()
+        self.s.headers.update({"Accept": "application/json"})
+
+    def tramo(self, dataset: str, a: date, b: date) -> list:
+        for intento in range(3):
+            try:
+                r = self.s.get(URL_SIMEM, params={"startDate": str(a), "endDate": str(b), "datasetId": dataset}, timeout=180)
+                r.raise_for_status()
+                return (r.json().get("result") or {}).get("records") or []
+            except (requests.RequestException, ValueError) as exc:
+                log.warning("SIMEM %s %s (%s); reintento %d", dataset, a, exc, intento + 1)
+                time.sleep(2 ** intento)
+        return []
+
+    def dataset(self, dataset: str, ini: date, fin: date, paso: int = 1) -> pd.DataFrame:
+        regs = [r for a, b in tramos(ini, fin, paso) for r in self.tramo(dataset, a, b)]
+        return pd.DataFrame(regs).drop_duplicates() if regs else pd.DataFrame()

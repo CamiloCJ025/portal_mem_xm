@@ -1,0 +1,56 @@
+name: Actualizar portal del MEM
+
+on:
+  schedule:
+    - cron: "17 11 * * *"     # todos los días, 06:17 hora de Colombia
+  workflow_dispatch:           # botón "Run workflow" para actualizar a mano
+  push:
+    branches: [main]
+    paths: ["docs/**", ".github/workflows/**"]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: portal
+  cancel-in-progress: false
+
+jobs:
+  actualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment:
+      name: github-pages
+      url: ${{ steps.publicar.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        if: github.event_name != 'push'
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Descargar datos de XM (Sinergox y SIMEM)
+        if: github.event_name != 'push'
+        run: |
+          pip install -r requirements.txt
+          python scripts/actualizar_datos.py
+
+      - name: Guardar los datos en el repositorio
+        if: github.event_name != 'push'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data/mem.json
+          git diff --cached --quiet || git commit -m "Datos de XM al $(date -u +%F)"
+          git push
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+      - id: publicar
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,45 @@
+# Portal del Mercado de Energía Mayorista
+
+Portal web público con el seguimiento del Mercado de Energía Mayorista (MEM) de Colombia: precio de bolsa,
+contratos, demanda, restricciones, embalses, aportes, generación, transacciones y la posición de GECELCA.
+
+**Sitio:** https://camilocj025.github.io/portal_mem_xm/
+
+## Cómo funciona
+
+```
+GitHub Actions (todos los días, 06:17 hora de Colombia)
+  └─ scripts/actualizar_datos.py ── API XM Sinergox (servapibi.xm.com.co) + SIMEM (simem.co)
+       └─ docs/data/mem.json ── se guarda en el repositorio
+            └─ GitHub Pages publica docs/ (HTML, CSS y gráficos SVG propios, sin dependencias)
+```
+
+Todo es gratuito: las API de XM no piden credenciales y GitHub Pages y GitHub Actions no tienen costo en
+repositorios públicos. No depende de ningún equipo ni servidor propio.
+
+## Archivos
+
+| Archivo | Qué hace |
+|---|---|
+| `scripts/xm_api.py` | Clientes de Sinergox (POST por tramos mensuales, mismo protocolo que pydataxm) y SIMEM |
+| `scripts/actualizar_datos.py` | Descarga, calcula los indicadores y escribe `docs/data/mem.json` |
+| `docs/index.html`, `docs/assets/` | Portal: estructura, estilos, gráficos y carga de datos |
+| `.github/workflows/actualizar.yml` | Tarea programada: actualiza los datos y publica el sitio |
+
+## Actualizar a mano
+
+En GitHub: **Actions → Actualizar portal del MEM → Run workflow**. En local:
+
+```bash
+pip install -r requirements.txt
+python scripts/actualizar_datos.py                # último mes completo publicado por XM
+python scripts/actualizar_datos.py --fin 2026-10-31
+python -m http.server -d docs 8000                # ver el portal en http://localhost:8000
+```
+
+## Indicadores
+
+Mismas definiciones del informe mensual del MEM: precio de bolsa como promedio de los precios horarios; embalses al
+último día publicado, con la condición del Estatuto de Riesgo de Desabastecimiento (SIMEM ebc2d1); cobertura de la
+demanda = 100% − compras en bolsa de comercializadores / demanda comercial; HHI y participación de los 3 mayores por
+grupo empresarial. Fuente: XM.
