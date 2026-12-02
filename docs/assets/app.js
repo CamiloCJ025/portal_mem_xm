@@ -1,10 +1,11 @@
 /* Carga data/mem.json (generado cada día por GitHub Actions) y llena el portal. */
 (function () {
-  const C = { tinta: "#12232E", agua: "#1D6F8F", aguaClaro: "#9CCFE0", precio: "#D98E04", gris: "#8C979E", claro: "#CBD3D0",
-              sube: "#B3412F", baja: "#2F7D4F", demanda: "#4F6D7A" };
-  const FUENTE = { "Hidráulica": "#1D6F8F", "Carbón": "#3E3A36", "Gas": "#C98A4B", "Líquidos": "#9C8F80", "Biomasa": "#7A8F3C",
-                   "Solar": "#E8B829", "Eólica": "#7FB8C8", "Cogeneración": "#A3ABB0" };
-  const ESTADO = { verde: "#2F7D4F", ambar: "#9A6300", rojo: "#B3412F", gris: "#56656F" };
+  // paleta sobria: tinta, grises y un solo acento (agua); el precio va en tinta
+  const C = { tinta: "#16232B", agua: "#2B6A84", aguaClaro: "#CFE3EA", precio: "#16232B", gris: "#8E989E", claro: "#D5DADD",
+              sube: "#A8432F", baja: "#3D7A55", demanda: "#2B6A84" };
+  const FUENTE = { "Hidráulica": "#2B6A84", "Carbón": "#2E2E2E", "Gas": "#8C6D4F", "Líquidos": "#B8AFA4", "Biomasa": "#7E8C5A",
+                   "Solar": "#C9A227", "Eólica": "#9DC3CF", "Cogeneración": "#C5C9CC" };
+  const ESTADO = { verde: "#3D7A55", ambar: "#B7860B", rojo: "#A8432F", gris: "#8E989E" };
   const $ = (id) => document.getElementById(id);
   const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   let D = null;
@@ -42,7 +43,7 @@
     if (em.condicion) {
       const e = $("estatuto");
       e.hidden = false;
-      e.innerHTML = `Condición del sistema según el Estatuto de Riesgo de Desabastecimiento: <b style="background:${ESTADO[em.semaforo] || ESTADO.gris}">${esc(em.condicion)}</b>`;
+      e.innerHTML = `<i style="background:${ESTADO[em.semaforo] || ESTADO.gris}"></i>Condición del sistema según el Estatuto de Riesgo de Desabastecimiento (SIMEM): <b>${esc(em.condicion)}</b>`;
     }
   }
 
@@ -59,10 +60,10 @@
         L("Precio de bolsa", em.x.map((f) => precioDia[f] ?? null), C.precio, { eje: 2, grosor: 2.2 })] });
 
     G.dibujar($("g-precio-diario"), { x: pd.x, fechas: true, cero: false, dec: 1, suf: " $/kWh", series: [
-      L("Precio de bolsa", pd.bolsa, C.precio, { grosor: 2 }), L("Máximo horario", pd.max_h, "#EBC67A", { grosor: 1 }),
-      L("Precio de escasez", pd.escasez, C.sube, { dash: true, grosor: 1.5 })] });
+      L("Precio de bolsa", pd.bolsa, C.precio, { grosor: 2 }), L("Máximo horario", pd.max_h, C.claro, { grosor: 1 }),
+      L("Precio de escasez", pd.escasez, C.sube, { dash: true, grosor: 1.3 })] });
     G.dibujar($("g-precio-mensual"), { x: D.precio.mensual.x, dec: 1, suf: " $/kWh", series: [
-      B("Últimos 12 meses", D.precio.mensual.actual, C.precio), B("Año anterior", D.precio.mensual.anterior, C.claro)] });
+      B("Últimos 12 meses", D.precio.mensual.actual, C.tinta), B("Año anterior", D.precio.mensual.anterior, C.claro)] });
 
     const e = D.estacionalidad;
     [["g-est-precio", e.precio, C.precio, " $/kWh"], ["g-est-embalse", e.embalse, C.agua, "%"]].forEach(([id, s, c, suf]) =>
@@ -72,7 +73,7 @@
 
     const cm = D.contratos_mercado;
     G.dibujar($("g-contratos"), { x: cm.x, cero: false, dec: 1, suf: " $/kWh", series: [
-      L("Bolsa", cm.bolsa, C.precio, { grosor: 2.4 }), L("Contratos regulados", cm.regulado, C.agua), L("Contratos no regulados", cm.no_regulado, C.tinta)] });
+      L("Bolsa", cm.bolsa, C.tinta, { grosor: 2.2 }), L("Contratos regulados", cm.regulado, C.agua), L("Contratos no regulados", cm.no_regulado, C.gris)] });
     G.dibujar($("g-forward"), { x: cm.forward.x, cero: false, dec: 1, suf: " $/kWh", series: [
       L("Precio ponderado", cm.forward.ppp, C.tinta, { grosor: 2.4 }), L("Percentil 5", cm.forward.p5, C.gris, { dash: true, grosor: 1.2 }),
       L("Percentil 95", cm.forward.p95, C.gris, { dash: true, grosor: 1.2 })] });
@@ -87,7 +88,7 @@
 
     const dm = D.demanda;
     G.dibujar($("g-demanda"), { x: dm.x, dec: 0, suf: " GWh", dec2: 1, suf2: "%", series: [
-      B("Últimos 12 meses", dm.actual, C.demanda), B("Año anterior", dm.anterior, C.claro), L("Variación anual", dm.var, C.precio, { eje: 2 })] });
+      B("Últimos 12 meses", dm.actual, C.demanda), B("Año anterior", dm.anterior, C.claro), L("Variación anual", dm.var, C.tinta, { eje: 2 })] });
     G.dibujar($("g-upme"), { x: dm.upme.x, cero: false, dec: 0, suf: " GWh", series: [
       L("Real", dm.upme.real, C.demanda, { grosor: 2.8 }), L("UPME bajo", dm.upme.bajo, C.gris, { dash: true, grosor: 1.2 }),
       L("UPME medio", dm.upme.medio, C.tinta, { dash: true, grosor: 1.5 }), L("UPME alto", dm.upme.alto, C.gris, { dash: true, grosor: 1.2 })] });
@@ -101,19 +102,19 @@
 
     const b = D.bolsa;
     G.dibujar($("g-bolsa"), { x: b.x, dec: 0, suf: " GWh", dec2: 0, suf2: " mil millones", sufEje2: "", series: [
-      B("Energía comprada (GWh)", b.gwh, C.baja), L("Valor (miles de millones de COP)", b.cop, C.tinta, { eje: 2 })] });
+      B("Energía comprada (GWh)", b.gwh, C.agua), L("Valor (miles de millones de COP)", b.cop, C.tinta, { eje: 2 })] });
     G.horizontal($("g-compradores"), rank(b.compradores));
     G.horizontal($("g-vendedores"), rank(b.vendedores));
     const c = D.contratos;
     G.dibujar($("g-cobertura"), { x: c.x, dec: 0, suf: " GWh", dec2: 1, suf2: "%", series: [
-      B("Ventas en contratos", c.ventas, C.baja), B("Demanda comercial", c.demanda, C.claro),
+      B("Ventas en contratos", c.ventas, C.agua), B("Demanda comercial", c.demanda, C.claro),
       L("Demanda cubierta con contratos", c.cobertura, C.tinta, { eje: 2 })] });
     G.horizontal($("g-vend-contratos"), rank(c.vendedores));
 
     const r = D.restricciones;
     G.dibujar($("g-cargos"), { x: r.x, apiladas: true, dec: 1, series: [
-      B("Restricciones", r.rest, C.sube), B("Desviaciones", r.desv, "#E3A08F"), B("AGC", r.agc, C.gris)] });
-    G.dibujar($("g-unitario"), { x: r.x, dec: 2, suf: " $/kWh", series: [B("Costo por kWh", r.unitario, C.sube)] });
+      B("Restricciones", r.rest, C.tinta), B("Desviaciones", r.desv, C.gris), B("AGC", r.agc, C.claro)] });
+    G.dibujar($("g-unitario"), { x: r.x, dec: 2, suf: " $/kWh", series: [B("Costo por kWh", r.unitario, C.tinta)] });
   }
 
   function navegacion() {

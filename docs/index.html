@@ -41,7 +41,7 @@
           <li><i class="linea"></i>Precio de bolsa diario ($/kWh)</li>
         </ul>
       </figcaption>
-      <div id="g-agua-precio" class="lienzo lienzo--alto" aria-label="Evolución diaria del volumen de los embalses y del precio de bolsa"></div>
+      <div id="g-agua-precio" class="lienzo lienzo--alto" aria-label="Evolución diaria del volumen de los embalses y del precio de bolsa"></div><p class="fuente">Fuente: XM Sinergox: PorcVoluUtilDiar (volumen útil) y PrecBolsNaci (precio de bolsa, promedio diario de los precios horarios).</p>
     </figure>
   </div>
 </header>
@@ -56,13 +56,13 @@
       <h2>Precio de bolsa</h2>
       <p class="hallazgo" data-titular="precio"></p>
       <div class="rejilla rejilla--lateral">
-        <figure class="grafico"><figcaption>Precio de bolsa diario ($/kWh)</figcaption><div id="g-precio-diario" class="lienzo"></div></figure>
+        <figure class="grafico"><figcaption>Precio de bolsa diario ($/kWh)</figcaption><div id="g-precio-diario" class="lienzo"></div><p class="fuente">Fuente: XM Sinergox: PrecBolsNaci (promedio y máximo horario) y PrecEsca.</p></figure>
         <dl class="cifras" id="kpis-precio"></dl>
       </div>
       <p class="hallazgo hallazgo--menor" data-titular="estacionalidad"></p>
       <div class="rejilla rejilla--dos">
-        <figure class="grafico"><figcaption>Promedio mensual frente al año anterior ($/kWh)</figcaption><div id="g-precio-mensual" class="lienzo"></div></figure>
-        <figure class="grafico"><figcaption id="cap-est-precio">Precio por mes frente a años anteriores ($/kWh)</figcaption><div id="g-est-precio" class="lienzo"></div></figure>
+        <figure class="grafico"><figcaption>Promedio mensual frente al año anterior ($/kWh)</figcaption><div id="g-precio-mensual" class="lienzo"></div><p class="fuente">Fuente: XM Sinergox: PrecBolsNaci, promedio mensual de los precios horarios.</p></figure>
+        <figure class="grafico"><figcaption id="cap-est-precio">Precio por mes frente a años anteriores ($/kWh)</figcaption><div id="g-est-precio" class="lienzo"></div><p class="fuente">Fuente: XM Sinergox: PrecBolsNaci, promedio de cada mes calendario.</p></figure>
       </div>
     </div>
   </section>
@@ -72,8 +72,8 @@
       <h2>Contratos y precios futuros</h2>
       <p class="hallazgo" data-titular="contratos_mercado"></p>
       <div class="rejilla rejilla--dos">
-        <figure class="grafico"><figcaption>Bolsa frente a contratos ($/kWh)</figcaption><div id="g-contratos" class="lienzo"></div></figure>
-        <figure class="grafico"><figcaption id="cap-forward">Contratos con entrega futura, SIMEM ($/kWh)</figcaption><div id="g-forward" class="lienzo"></div></figure>
+        <figure class="grafico"><figcaption>Bolsa frente a contratos ($/kWh)</figcaption><div id="g-contratos" class="lienzo"></div><p class="fuente">Fuente: XM Sinergox: PrecBolsNaci, PrecPromContRegu y PrecPromContNoRegu.</p></figure>
+        <figure class="grafico"><figcaption id="cap-forward">Contratos con entrega futura, SIMEM ($/kWh)</figcaption><div id="g-forward" class="lienzo"></div><p class="fuente">Fuente: XM SIMEM: conjunto 178428, precios de contratos con entrega futura (última publicación).</p></figure>
       </div>
     </div>
   </section>
@@ -84,13 +84,13 @@
       <p class="hallazgo" data-titular="embalses"></p>
       <p class="estatuto" id="estatuto" hidden></p>
       <div class="rejilla rejilla--dos">
-        <figure class="grafico"><figcaption>Volumen útil de los embalses del SIN frente a un año antes (%)</figcaption><div id="g-embalse" class="lienzo"></div></figure>
-        <figure class="grafico"><figcaption id="cap-est-embalse">Embalse al cierre de cada mes frente a años anteriores (%)</figcaption><div id="g-est-embalse" class="lienzo"></div></figure>
+        <figure class="grafico"><figcaption>Volumen útil de los embalses del SIN frente a un año antes (%)</figcaption><div id="g-embalse" class="lienzo"></div><p class="fuente">Fuente: XM Sinergox: PorcVoluUtilDiar.</p></figure>
+        <figure class="grafico"><figcaption id="cap-est-embalse">Embalse al cierre de cada mes frente a años anteriores (%)</figcaption><div id="g-est-embalse" class="lienzo"></div><p class="fuente">Fuente: XM Sinergox: PorcVoluUtilDiar, último día de cada mes.</p></figure>
       </div>
       <p class="hallazgo hallazgo--menor" data-titular="aportes"></p>
       <div class="rejilla rejilla--lateral">
-        <figure class="grafico"><figcaption>Aportes hídricos mensuales (GWh) frente a la media histórica</figcaption><div id="g-aportes" class="lienzo"></div></figure>
-        <figure class="grafico"><figcaption>Embalses de cada generador al último día (%)</figcaption><div id="g-embalse-agentes" class="barras-h"></div></figure>
+        <figure class="grafico"><figcaption>Aportes hídricos mensuales (GWh) frente a la media histórica</figcaption><div id="g-aportes" class="lienzo"></div><p class="fuente">Fuente: XM Sinergox: AporEner y AporEnerMediHist.</p></figure>
+        <figure class="grafico"><figcaption>Embalses de cada generador al último día (%)</figcaption><div id="g-embalse-agentes" class="barras-h"></div><p class="fuente">Fuente: XM Sinergox: VoluUtilDiarEner y CapaUtilDiarEner por embalse; agente según ListadoRecursos.</p></figure>
       </div>
     </div>
   </section>
@@ -100,8 +100,8 @@
       <h2>Demanda</h2>
       <p class="hallazgo" data-titular="demanda"></p>
       <div class="rejilla rejilla--dos">
-        <figure class="grafico"><figcaption>Demanda del SIN (GWh) y variación anual (%)</figcaption><div id="g-demanda" class="lienzo"></div></figure>
-        <figure class="grafico"><figcaption>Demanda real frente a la proyección de la UPME (GWh por mes)</figcaption><div id="g-upme" class="lienzo"></div></figure>
+        <figure class="grafico"><figcaption>Demanda del SIN (GWh) y variación anual (%)</figcaption><div id="g-demanda" class="lienzo"></div><p class="fuente">Fuente: XM Sinergox: DemaSIN.</p></figure>
+        <figure class="grafico"><figcaption>Demanda real frente a la proyección de la UPME (GWh por mes)</figcaption><div id="g-upme" class="lienzo"></div><p class="fuente">Fuente: XM Sinergox: DemaSIN y EscDemUPMEBajo, EscDemUPMEMedio, EscDemUPMEAlto.</p></figure>
       </div>
     </div>
   </section>
@@ -111,11 +111,11 @@
       <h2>Generación</h2>
       <p class="hallazgo" data-titular="generacion"></p>
       <div class="rejilla rejilla--lateral">
-        <figure class="grafico"><figcaption>Generación mensual por fuente (GWh)</figcaption><div id="g-matriz" class="lienzo"></div></figure>
-        <figure class="grafico"><figcaption>Participación de cada fuente en 12 meses</figcaption><div id="g-participacion" class="barras-h"></div></figure>
+        <figure class="grafico"><figcaption>Generación mensual por fuente (GWh)</figcaption><div id="g-matriz" class="lienzo"></div><p class="fuente">Fuente: XM Sinergox: Gene por recurso; tecnología y combustible según ListadoRecursos.</p></figure>
+        <figure class="grafico"><figcaption>Participación de cada fuente en 12 meses</figcaption><div id="g-participacion" class="barras-h"></div><p class="fuente">Fuente: XM Sinergox: Gene por recurso, últimos 12 meses.</p></figure>
       </div>
       <p class="hallazgo hallazgo--menor" data-titular="generadores"></p>
-      <figure class="grafico"><figcaption>Los 10 mayores generadores en 12 meses (GWh y participación)</figcaption><div id="g-generadores" class="barras-h barras-h--ancho"></div></figure>
+      <figure class="grafico"><figcaption>Los 10 mayores generadores en 12 meses (GWh y participación)</figcaption><div id="g-generadores" class="barras-h barras-h--ancho"></div><p class="fuente">Fuente: XM Sinergox: Gene por recurso agregado por código SIC del agente (ListadoRecursos, ListadoAgentes).</p></figure>
     </div>
   </section>
 
@@ -123,15 +123,15 @@
     <div class="marco">
       <h2>Transacciones</h2>
       <p class="hallazgo" data-titular="bolsa"></p>
-      <figure class="grafico"><figcaption>Compras en bolsa del SIN: energía (GWh) y valor (miles de millones de COP)</figcaption><div id="g-bolsa" class="lienzo"></div></figure>
+      <figure class="grafico"><figcaption>Compras en bolsa del SIN: energía (GWh) y valor (miles de millones de COP)</figcaption><div id="g-bolsa" class="lienzo"></div><p class="fuente">Fuente: XM Sinergox: CompBolsNaciEner y CompBolsaNacMoneda.</p></figure>
       <div class="rejilla rejilla--dos">
-        <figure class="grafico"><figcaption>Mayores compradores en bolsa en 12 meses (GWh)</figcaption><div id="g-compradores" class="barras-h"></div></figure>
-        <figure class="grafico"><figcaption>Mayores vendedores en bolsa en 12 meses (GWh)</figcaption><div id="g-vendedores" class="barras-h"></div></figure>
+        <figure class="grafico"><figcaption>Mayores compradores en bolsa en 12 meses (GWh)</figcaption><div id="g-compradores" class="barras-h"></div><p class="fuente">Fuente: XM Sinergox: CompBolsNaciEner por agente.</p></figure>
+        <figure class="grafico"><figcaption>Mayores vendedores en bolsa en 12 meses (GWh)</figcaption><div id="g-vendedores" class="barras-h"></div><p class="fuente">Fuente: XM Sinergox: VentBolsNaciEner por agente.</p></figure>
       </div>
       <p class="hallazgo hallazgo--menor" data-titular="contratos"></p>
       <div class="rejilla rejilla--lateral">
-        <figure class="grafico"><figcaption>Ventas en contratos frente a la demanda comercial (GWh) y cobertura (%)</figcaption><div id="g-cobertura" class="lienzo"></div></figure>
-        <figure class="grafico"><figcaption>Mayores vendedores en contratos en 12 meses (GWh)</figcaption><div id="g-vend-contratos" class="barras-h"></div></figure>
+        <figure class="grafico"><figcaption>Ventas en contratos frente a la demanda comercial (GWh) y cobertura (%)</figcaption><div id="g-cobertura" class="lienzo"></div><p class="fuente">Fuente: XM Sinergox: VentContEner, DemaCome y CompBolsNaciEner de comercializadores.</p></figure>
+        <figure class="grafico"><figcaption>Mayores vendedores en contratos en 12 meses (GWh)</figcaption><div id="g-vend-contratos" class="barras-h"></div><p class="fuente">Fuente: XM Sinergox: VentContEner por agente.</p></figure>
       </div>
     </div>
   </section>
@@ -141,8 +141,8 @@
       <h2>Costos del sistema</h2>
       <p class="hallazgo" data-titular="restricciones"></p>
       <div class="rejilla rejilla--dos">
-        <figure class="grafico"><figcaption>Restricciones, desviaciones y AGC (miles de millones de COP)</figcaption><div id="g-cargos" class="lienzo"></div></figure>
-        <figure class="grafico"><figcaption>Costo de restricciones por kWh de demanda comercial ($/kWh)</figcaption><div id="g-unitario" class="lienzo"></div></figure>
+        <figure class="grafico"><figcaption>Restricciones, desviaciones y AGC (miles de millones de COP)</figcaption><div id="g-cargos" class="lienzo"></div><p class="fuente">Fuente: XM Sinergox: RestAliv, DesvMoneda y RespComerAGC.</p></figure>
+        <figure class="grafico"><figcaption>Costo de restricciones por kWh de demanda comercial ($/kWh)</figcaption><div id="g-unitario" class="lienzo"></div><p class="fuente">Fuente: XM Sinergox: RestAliv dividido por DemaCome.</p></figure>
       </div>
     </div>
   </section>

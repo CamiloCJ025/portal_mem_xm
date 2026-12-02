@@ -1,19 +1,16 @@
 /* Mercado de Energía Mayorista de Colombia
-   Gesto principal: "Agua y precio", el embalse como área y la bolsa como línea, bajo el titular del mes.
-   El resto es papel frío, tinta y datos. */
+   Minimalista: página blanca, tinta, líneas finas y un solo acento (agua). Cada gráfico cita su fuente en XM. */
 :root {
-  --tinta: #12232E;
-  --gris: #56656F;            /* texto secundario, contraste AA sobre papel y blanco */
-  --papel: #F4F6F5;
-  --blanco: #FFFFFF;
-  --linea: #D7DEDB;
-  --agua: #1D6F8F;
-  --agua-claro: #9CCFE0;
-  --precio: #D98E04;
-  --precio-texto: #9A6300;    /* ámbar oscuro para texto */
-  --sube: #B3412F;
-  --baja: #2F7D4F;
-  --tono: var(--tinta);
+  --tinta: #16232B;
+  --gris: #5A666E;            /* texto secundario, contraste AA */
+  --gris-suave: #8E989E;
+  --linea: #E3E7E9;
+  --fondo: #FFFFFF;
+  --fondo-suave: #F6F7F8;
+  --acento: #2B6A84;          /* agua */
+  --acento-suave: #CFE3EA;
+  --sube: #A8432F;
+  --baja: #3D7A55;
   --titulos: "Barlow Semi Condensed", "Arial Narrow", sans-serif;
   --texto: "Barlow", "Segoe UI", system-ui, sans-serif;
 }
@@ -21,120 +18,115 @@
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; scroll-padding-top: 3.5rem; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
-body { margin: 0; background: var(--papel); color: var(--tinta); font: 400 1rem/1.55 var(--texto); font-variant-numeric: tabular-nums; }
-a { color: var(--agua); }
-:focus-visible { outline: 3px solid var(--precio); outline-offset: 2px; }
-.marco { max-width: 1240px; margin: 0 auto; padding: 0 1.5rem; }
-.saltar { position: absolute; left: -999px; top: 0; background: var(--blanco); padding: .5rem 1rem; z-index: 10; }
+body { margin: 0; background: var(--fondo); color: var(--tinta); font: 400 1rem/1.6 var(--texto); font-variant-numeric: tabular-nums; }
+a { color: var(--acento); text-underline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--acento); outline-offset: 3px; }
+.marco { max-width: 1180px; margin: 0 auto; padding: 0 2rem; }
+@media (max-width: 600px) { .marco { padding: 0 1.1rem; } }
+.saltar { position: absolute; left: -999px; top: 0; background: var(--fondo); padding: .5rem 1rem; z-index: 10; }
 .saltar:focus { left: 1rem; }
 
 /* ---------- barra superior */
-.barra { position: sticky; top: 0; z-index: 5; background: var(--tinta); }
-.barra__fila { display: flex; align-items: center; gap: 1.5rem; }
-.sitio { color: var(--blanco); font: 600 1.05rem/1 var(--titulos); text-decoration: none; white-space: nowrap; padding: .9rem 0; }
-.barra ul { display: flex; list-style: none; margin: 0 0 0 auto; padding: 0; overflow-x: auto; scrollbar-width: none; }
-.barra ul a { display: block; padding: .95rem .7rem .8rem; color: #C9D3D8; text-decoration: none; font-size: .9375rem; white-space: nowrap; border-bottom: 3px solid transparent; }
-.barra ul a:hover, .barra ul a[aria-current="true"] { color: var(--blanco); border-bottom-color: var(--precio); }
+.barra { position: sticky; top: 0; z-index: 5; background: rgba(255, 255, 255, .96); border-bottom: 1px solid var(--linea); backdrop-filter: saturate(1.2) blur(6px); }
+.barra__fila { display: flex; align-items: center; gap: 2rem; }
+.sitio { color: var(--tinta); font: 600 1rem/1 var(--titulos); text-decoration: none; white-space: nowrap; padding: 1rem 0; }
+.barra ul { display: flex; gap: .25rem; list-style: none; margin: 0 0 0 auto; padding: 0; overflow-x: auto; scrollbar-width: none; }
+.barra ul a { display: block; padding: 1rem .6rem .85rem; color: var(--gris); text-decoration: none; font-size: .9rem; white-space: nowrap; border-bottom: 2px solid transparent; }
+.barra ul a:hover, .barra ul a[aria-current="true"] { color: var(--tinta); border-bottom-color: var(--tinta); }
 @media (max-width: 900px) { .sitio { display: none; } .barra ul { margin-left: 0; } }
 
-/* ---------- portada: el titular y "Agua y precio" */
-.portada { background: var(--blanco); padding: 3rem 0 2rem; border-bottom: 1px solid var(--linea); }
-.portada h1 { margin: 0; max-width: 24ch; font: 600 clamp(2rem, 4.6vw, 3.6rem)/1.05 var(--titulos); letter-spacing: -.01em; }
-.portada__contexto { margin: 1rem 0 2rem; color: var(--gris); font-size: 1.0625rem; max-width: 70ch; }
-.agua-precio { margin: 0; }
-.agua-precio figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .5rem 2rem; margin-bottom: .5rem; }
-.agua-precio figcaption span { font: 600 1.25rem/1.2 var(--titulos); }
+/* ---------- portada */
+.portada { padding: 4.5rem 0 1rem; }
+.portada h1 { margin: 0; max-width: 22ch; font: 500 clamp(2rem, 4.4vw, 3.4rem)/1.08 var(--titulos); letter-spacing: -.012em; }
+.portada__contexto { margin: 1.25rem 0 3rem; color: var(--gris); font-size: 1rem; max-width: 66ch; }
+.agua-precio { margin: 0; padding-top: 1.5rem; border-top: 1px solid var(--linea); }
+.agua-precio figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .5rem 2rem; margin-bottom: .75rem; }
+.agua-precio figcaption span { font: 500 1.2rem/1.25 var(--titulos); }
 .leyenda--portada { margin: 0; }
-.leyenda--portada i.area { width: 1rem; height: .7rem; background: var(--agua-claro); border-top: 2px solid var(--agua); }
-.leyenda--portada i.linea { width: 1.1rem; height: 3px; background: var(--precio); }
+.leyenda--portada i.area { width: 1rem; height: .7rem; background: var(--acento-suave); border-top: 2px solid var(--acento); }
+.leyenda--portada i.linea { width: 1.1rem; height: 2px; background: var(--tinta); }
 
-/* ---------- tablero de indicadores: una sola pieza con divisiones, no tarjetas sueltas */
-.tablero-sec { padding: 2rem 0 0; }
-.tablero { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--blanco); }
-.ind { padding: 1.25rem 1.25rem 1.1rem; border-right: 1px solid var(--linea); border-bottom: 1px solid var(--linea); }
-.ind:nth-child(4n) { border-right: 0; }
-.ind:nth-last-child(-n + 4) { border-bottom: 0; }
+/* ---------- indicadores: una sola pieza con líneas finas */
+.tablero-sec { padding: 3.5rem 0 0; }
+.tablero { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--tinta); }
+.ind { padding: 1.4rem 1.5rem 1.5rem 0; border-bottom: 1px solid var(--linea); }
+.ind + .ind { padding-left: 1.5rem; }
+.ind:nth-child(4n + 1) { padding-left: 0; }
+.ind:not(:nth-child(4n)) { border-right: 1px solid var(--linea); }
 .ind__rotulo { margin: 0; color: var(--gris); font-size: .875rem; }
-.ind__valor { margin: .2rem 0 0; font: 600 2.4rem/1.05 var(--titulos); }
-.ind__unidad { font: 500 1rem var(--texto); color: var(--gris); margin-left: .3rem; }
-.ind__variacion { margin: .45rem 0 0; font-size: .9375rem; }
+.ind__valor { margin: .35rem 0 0; font: 500 2.5rem/1 var(--titulos); }
+.ind__unidad { font: 400 .95rem var(--texto); color: var(--gris); margin-left: .35rem; }
+.ind__variacion { margin: .7rem 0 0; font-size: .9rem; }
 .ind__nota { margin: .15rem 0 0; font-size: .8125rem; color: var(--gris); }
-.ind__estado { display: inline-block; margin-top: .45rem; padding: .1rem .5rem; font-size: .8125rem; font-weight: 600; color: var(--blanco); }
-.ind__estado[data-estado="verde"] { background: var(--baja); }
-.ind__estado[data-estado="ambar"] { background: var(--precio-texto); }
-.ind__estado[data-estado="rojo"] { background: var(--sube); }
-.ind__estado[data-estado="gris"] { background: var(--gris); }
+.ind__estado { display: inline-flex; align-items: center; gap: .4rem; margin-top: .3rem; font-size: .8125rem; color: var(--gris); }
+.ind__estado::before { content: ""; width: .55rem; height: .55rem; border-radius: 50%; background: var(--gris-suave); }
+.ind__estado[data-estado="verde"]::before { background: var(--baja); }
+.ind__estado[data-estado="ambar"]::before { background: #B7860B; }
+.ind__estado[data-estado="rojo"]::before { background: var(--sube); }
 @media (max-width: 960px) {
   .tablero { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ind:nth-child(n) { border-right: 1px solid var(--linea); border-bottom: 1px solid var(--linea); }
-  .ind:nth-child(2n) { border-right: 0; }
-  .ind:nth-last-child(-n + 2) { border-bottom: 0; }
+  .ind, .ind + .ind { padding-left: 1.25rem; border-right: 0; }
+  .ind:nth-child(odd) { padding-left: 0; border-right: 1px solid var(--linea); }
 }
-@media (max-width: 520px) { .tablero { grid-template-columns: 1fr; } .ind:nth-child(n) { border-right: 0; border-bottom: 1px solid var(--linea); } .ind:last-child { border-bottom: 0; } }
+@media (max-width: 520px) { .tablero { grid-template-columns: 1fr; } .ind, .ind + .ind, .ind:nth-child(odd) { padding-left: 0; border-right: 0; } }
 
 /* ---------- secciones */
-.seccion { padding: 3.5rem 0 1rem; }
-.seccion[data-tono="precio"] { --tono: var(--precio); }
-.seccion[data-tono="agua"] { --tono: var(--agua); }
-.seccion[data-tono="demanda"] { --tono: #4F6D7A; }
-.seccion[data-tono="generacion"] { --tono: #3E3A36; }
-.seccion[data-tono="transacciones"] { --tono: #2F7D4F; }
-.seccion[data-tono="costos"] { --tono: #B3412F; }
-.seccion[data-tono="anexo"] { --tono: var(--gris); }
-.seccion h2 { margin: 0 0 .75rem; padding-left: .8rem; border-left: 5px solid var(--tono); font: 700 1.9rem/1.1 var(--titulos); }
-.hallazgo { margin: 0 0 1.25rem; max-width: 68ch; font-size: 1.1875rem; line-height: 1.45; }
-.hallazgo--menor { margin-top: 1.75rem; font-size: 1.0625rem; color: var(--tinta); }
+.seccion { padding: 5rem 0 0; }
+.seccion h2 { margin: 0 0 .9rem; padding-top: 1.25rem; border-top: 1px solid var(--tinta); font: 500 2rem/1.1 var(--titulos); }
+.hallazgo { margin: 0 0 2rem; max-width: 62ch; font-size: 1.15rem; line-height: 1.5; color: var(--tinta); }
+.hallazgo--menor { margin: 2.5rem 0 1.5rem; font-size: 1.05rem; }
 .hallazgo:empty { display: none; }
-.estatuto { margin: -.5rem 0 1.25rem; font-size: .9375rem; }
-.estatuto b { padding: .1rem .5rem; color: var(--blanco); }
+.estatuto { display: flex; align-items: center; gap: .5rem; margin: -1rem 0 2rem; font-size: .9375rem; color: var(--gris); }
+.estatuto i { width: .6rem; height: .6rem; border-radius: 50%; display: inline-block; }
+.estatuto b { color: var(--tinta); font-weight: 600; }
 
-.rejilla { display: grid; gap: 1rem; margin-bottom: 1rem; }
+.rejilla { display: grid; gap: 2.5rem 3rem; margin-bottom: 2.5rem; }
 .rejilla--dos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .rejilla--lateral { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start; }
 @media (max-width: 860px) { .rejilla--dos, .rejilla--lateral { grid-template-columns: 1fr; } }
 
 /* cifras laterales del precio */
-.cifras { margin: 0; background: var(--blanco); padding: .5rem 1.25rem; }
-.cifras div { padding: .85rem 0; border-bottom: 1px solid var(--linea); }
-.cifras div:last-child { border-bottom: 0; }
+.cifras { margin: 0; border-top: 1px solid var(--linea); }
+.cifras div { padding: 1rem 0; border-bottom: 1px solid var(--linea); }
 .cifras dt { color: var(--gris); font-size: .875rem; }
-.cifras dd { margin: .1rem 0 0; font: 600 1.9rem/1.1 var(--titulos); }
-.cifras dd small { font: 500 .9375rem var(--texto); color: var(--gris); margin-left: .3rem; }
-.cifras p { margin: .2rem 0 0; font-size: .875rem; }
+.cifras dd { margin: .15rem 0 0; font: 500 1.9rem/1.1 var(--titulos); }
+.cifras dd small { font: 400 .9rem var(--texto); color: var(--gris); margin-left: .3rem; }
+.cifras p { margin: .3rem 0 0; font-size: .875rem; color: var(--gris); }
 
 /* ---------- gráficos */
-.grafico { margin: 0; background: var(--blanco); padding: 1rem 1.15rem .75rem; }
-.grafico figcaption { font-size: .9375rem; font-weight: 600; margin-bottom: .5rem; }
-.lienzo { position: relative; height: 280px; }
-.lienzo--alto { height: 340px; }
-.agua-precio .lienzo { background: var(--blanco); }
+.grafico { margin: 0 0 2.5rem; }
+.rejilla .grafico { margin: 0; }
+.grafico figcaption { font-size: .95rem; font-weight: 500; margin-bottom: .6rem; }
+.lienzo { position: relative; height: 270px; }
+.lienzo--alto { height: 360px; }
 .lienzo svg { display: block; width: 100%; overflow: visible; }
-.leyenda { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin: 0 0 .4rem; padding: 0; list-style: none; font-size: .8125rem; color: var(--gris); }
+.fuente { margin: .6rem 0 0; font-size: .78rem; line-height: 1.45; color: var(--gris); }
+.leyenda { display: flex; flex-wrap: wrap; gap: .25rem 1.1rem; margin: 0 0 .5rem; padding: 0; list-style: none; font-size: .8rem; color: var(--gris); }
 .leyenda li { display: flex; align-items: center; gap: .4rem; }
-.leyenda i { width: .9rem; height: 3px; display: inline-block; }
-.leyenda i.barra { height: .6rem; }
-.eje text { fill: var(--gris); font-size: 11px; font-family: var(--texto); }
+.leyenda i { width: .9rem; height: 2px; display: inline-block; }
+.leyenda i.barra { height: .55rem; width: .55rem; }
+.eje text { fill: var(--gris-suave); font-size: 11px; font-family: var(--texto); }
 .rejilla-h line { stroke: var(--linea); }
 .guia { stroke: var(--tinta); stroke-dasharray: 2 3; }
-.sin-dato { display: grid; place-items: center; height: 100%; color: var(--gris); font-size: .9375rem; text-align: center; padding: 1rem; }
+.sin-dato { display: grid; place-items: center; height: 100%; color: var(--gris); font-size: .9375rem; text-align: center; padding: 1rem; background: var(--fondo-suave); }
 
-.barras-h { display: grid; gap: .35rem; }
-.barras-h .fila { display: grid; grid-template-columns: 9.5rem 1fr 7.5rem; align-items: center; gap: .6rem; font-size: .875rem; }
+.barras-h { display: grid; gap: .45rem; }
+.barras-h .fila { display: grid; grid-template-columns: 9.5rem 1fr 7.5rem; align-items: center; gap: .75rem; font-size: .875rem; }
 .barras-h--ancho .fila { grid-template-columns: 13rem 1fr 8rem; }
 @media (max-width: 520px) { .barras-h .fila, .barras-h--ancho .fila { grid-template-columns: 7.5rem 1fr 6.5rem; font-size: .8125rem; } }
 .barras-h .nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.barras-h .pista { background: var(--papel); height: 1.05rem; }
-.barras-h .barra { height: 100%; background: var(--tono); }
-.barras-h .valor { text-align: right; white-space: nowrap; }
+.barras-h .pista { background: var(--fondo-suave); height: .55rem; }
+.barras-h .barra { height: 100%; background: var(--tinta); }
+.barras-h .valor { text-align: right; white-space: nowrap; color: var(--gris); }
 
-.aviso-tooltip { position: fixed; z-index: 20; pointer-events: none; background: var(--tinta); color: var(--blanco); padding: .5rem .65rem; font-size: .8125rem; line-height: 1.45; max-width: 18rem; }
+.aviso-tooltip { position: fixed; z-index: 20; pointer-events: none; background: var(--tinta); color: var(--fondo); padding: .5rem .7rem; font-size: .8rem; line-height: 1.5; max-width: 18rem; }
 .aviso-tooltip b { font-weight: 600; }
 
 /* ---------- metodología y pie */
-.metodo { margin: 0; background: var(--blanco); padding: 1.5rem; max-width: 84ch; display: grid; grid-template-columns: 10rem 1fr; gap: .6rem 1.25rem; }
+.metodo { margin: 0; max-width: 84ch; display: grid; grid-template-columns: 10rem 1fr; gap: .9rem 1.5rem; }
 .metodo dt { font-weight: 600; }
-.metodo dd { margin: 0; }
-@media (max-width: 600px) { .metodo { grid-template-columns: 1fr; } .metodo dd { margin-bottom: .5rem; } }
-.descarga { margin: 1rem 0 0; font-size: .9375rem; }
-.pie { margin-top: 3rem; padding: 1.5rem 0 2rem; background: var(--tinta); color: #C9D3D8; font-size: .875rem; }
+.metodo dd { margin: 0; color: var(--gris); }
+@media (max-width: 600px) { .metodo { grid-template-columns: 1fr; gap: .2rem; } .metodo dd { margin-bottom: .8rem; } }
+.descarga { margin: 2rem 0 0; font-size: .9375rem; }
+.pie { margin-top: 5rem; padding: 2rem 0 3rem; border-top: 1px solid var(--linea); color: var(--gris); font-size: .85rem; }
 .pie p { margin: 0; max-width: 90ch; }
