@@ -3,175 +3,168 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mercado de Energía Mayorista | GECELCA</title>
-<meta name="description" content="Seguimiento del Mercado de Energía Mayorista de Colombia con datos de XM (Sinergox y SIMEM), actualizado cada día.">
+<title>Mercado de Energía Mayorista de Colombia | Seguimiento mensual</title>
+<meta name="description" content="Precio de bolsa, embalses, demanda, generación y transacciones del mercado eléctrico colombiano con datos de XM, actualizados cada día.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/estilo.css">
 </head>
 <body>
 <a class="saltar" href="#contenido">Ir al contenido</a>
 
-<header class="cabezote">
-  <div class="marco cabezote__fila">
-    <p class="marca">GECELCA</p>
-    <p class="corte" id="corte">Cargando datos de XM…</p>
-  </div>
-  <div class="marco cabezote__titulo">
-    <p class="cabezote__tema">Mercado de Energía Mayorista, <span id="mes-largo"></span></p>
-    <h1 id="titular-principal">Leyendo los últimos datos publicados por XM</h1>
-  </div>
-  <nav class="navegacion" aria-label="Secciones">
-    <ul class="marco">
-      <li><a href="#tablero">Tablero</a></li>
-      <li><a href="#mercado">Mercado</a></li>
-      <li><a href="#hidrologia">Hidrología</a></li>
+<nav class="barra" aria-label="Secciones">
+  <div class="marco barra__fila">
+    <a class="sitio" href="#inicio">Mercado de Energía Mayorista</a>
+    <ul>
+      <li><a href="#precio">Precio</a></li>
+      <li><a href="#contratos">Contratos</a></li>
+      <li><a href="#agua">Agua</a></li>
+      <li><a href="#demanda">Demanda</a></li>
       <li><a href="#generacion">Generación</a></li>
       <li><a href="#transacciones">Transacciones</a></li>
-      <li><a href="#propio">GECELCA</a></li>
+      <li><a href="#costos">Costos del sistema</a></li>
       <li><a href="#metodologia">Metodología</a></li>
     </ul>
-  </nav>
+  </div>
+</nav>
+
+<header id="inicio" class="portada">
+  <div class="marco">
+    <h1 id="titular-principal">Leyendo los últimos datos publicados por XM</h1>
+    <p class="portada__contexto" id="contexto">Mercado eléctrico de Colombia</p>
+    <figure class="agua-precio">
+      <figcaption>
+        <span>Agua y precio: cuando los embalses bajan, la bolsa sube</span>
+        <ul class="leyenda leyenda--portada">
+          <li><i class="area"></i>Volumen útil de los embalses (%)</li>
+          <li><i class="linea"></i>Precio de bolsa diario ($/kWh)</li>
+        </ul>
+      </figcaption>
+      <div id="g-agua-precio" class="lienzo lienzo--alto" aria-label="Evolución diaria del volumen de los embalses y del precio de bolsa"></div>
+    </figure>
+  </div>
 </header>
 
-<main id="contenido" class="marco">
-
-  <section id="tablero" class="seccion" data-tono="mercado" aria-labelledby="t-tablero">
-    <h2 id="t-tablero" class="seccion__nombre">Tablero de indicadores</h2>
-    <div class="kpis" id="kpis"></div>
+<main id="contenido">
+  <section class="tablero-sec" aria-label="Indicadores del mes">
+    <div class="marco"><div class="tablero" id="kpis"></div></div>
   </section>
 
-  <section id="mercado" class="seccion" data-tono="mercado">
-    <h2 class="seccion__nombre">Información general del mercado</h2>
-
-    <article class="bloque">
-      <h3 class="hallazgo" data-titular="precio"></h3>
+  <section id="precio" class="seccion" data-tono="precio">
+    <div class="marco">
+      <h2>Precio de bolsa</h2>
+      <p class="hallazgo" data-titular="precio"></p>
       <div class="rejilla rejilla--lateral">
-        <div class="tarjetas">
-          <figure class="grafico"><figcaption>Precio de bolsa diario ($/kWh)</figcaption><div id="g-precio-diario" class="lienzo"></div></figure>
-          <figure class="grafico"><figcaption>Precio promedio mensual frente al año anterior ($/kWh)</figcaption><div id="g-precio-mensual" class="lienzo"></div></figure>
-        </div>
-        <div class="kpis kpis--columna" id="kpis-precio"></div>
+        <figure class="grafico"><figcaption>Precio de bolsa diario ($/kWh)</figcaption><div id="g-precio-diario" class="lienzo"></div></figure>
+        <dl class="cifras" id="kpis-precio"></dl>
       </div>
-    </article>
-
-    <article class="bloque">
-      <h3 class="hallazgo" data-titular="estacionalidad"></h3>
+      <p class="hallazgo hallazgo--menor" data-titular="estacionalidad"></p>
       <div class="rejilla rejilla--dos">
-        <figure class="grafico"><figcaption id="cap-est-precio">Precio de bolsa por mes ($/kWh)</figcaption><div id="g-est-precio" class="lienzo"></div></figure>
-        <figure class="grafico"><figcaption id="cap-est-embalse">Embalse al cierre de cada mes (%)</figcaption><div id="g-est-embalse" class="lienzo"></div></figure>
+        <figure class="grafico"><figcaption>Promedio mensual frente al año anterior ($/kWh)</figcaption><div id="g-precio-mensual" class="lienzo"></div></figure>
+        <figure class="grafico"><figcaption id="cap-est-precio">Precio por mes frente a años anteriores ($/kWh)</figcaption><div id="g-est-precio" class="lienzo"></div></figure>
       </div>
-    </article>
+    </div>
+  </section>
 
-    <article class="bloque">
-      <h3 class="hallazgo" data-titular="contratos_mercado"></h3>
+  <section id="contratos" class="seccion" data-tono="precio">
+    <div class="marco">
+      <h2>Contratos y precios futuros</h2>
+      <p class="hallazgo" data-titular="contratos_mercado"></p>
       <div class="rejilla rejilla--dos">
         <figure class="grafico"><figcaption>Bolsa frente a contratos ($/kWh)</figcaption><div id="g-contratos" class="lienzo"></div></figure>
         <figure class="grafico"><figcaption id="cap-forward">Contratos con entrega futura, SIMEM ($/kWh)</figcaption><div id="g-forward" class="lienzo"></div></figure>
       </div>
-    </article>
-
-    <article class="bloque">
-      <h3 class="hallazgo" data-titular="demanda"></h3>
-      <div class="rejilla rejilla--dos">
-        <figure class="grafico"><figcaption>Demanda del SIN (GWh) y variación anual</figcaption><div id="g-demanda" class="lienzo"></div></figure>
-        <figure class="grafico"><figcaption>Demanda real frente a la proyección UPME (GWh por mes)</figcaption><div id="g-upme" class="lienzo"></div></figure>
-      </div>
-    </article>
-
-    <article class="bloque">
-      <h3 class="hallazgo" data-titular="restricciones"></h3>
-      <div class="rejilla rejilla--dos">
-        <figure class="grafico"><figcaption>Restricciones, desviaciones y AGC (miles de millones de COP)</figcaption><div id="g-cargos" class="lienzo"></div></figure>
-        <figure class="grafico"><figcaption>Costo de restricciones por kWh de demanda comercial ($/kWh)</figcaption><div id="g-unitario" class="lienzo"></div></figure>
-      </div>
-    </article>
+    </div>
   </section>
 
-  <section id="hidrologia" class="seccion" data-tono="hidrologia">
-    <h2 class="seccion__nombre">Hidrología</h2>
-    <article class="bloque">
-      <h3 class="hallazgo" data-titular="embalses"></h3>
-      <div class="rejilla rejilla--lateral">
-        <figure class="grafico"><figcaption>Volumen útil diario de los embalses del SIN (%)</figcaption><div id="g-embalse" class="lienzo"></div></figure>
-        <figure class="grafico"><figcaption>Embalses por agente al último día (%)</figcaption><div id="g-embalse-agentes" class="barras-h"></div></figure>
+  <section id="agua" class="seccion" data-tono="agua">
+    <div class="marco">
+      <h2>Agua</h2>
+      <p class="hallazgo" data-titular="embalses"></p>
+      <p class="estatuto" id="estatuto" hidden></p>
+      <div class="rejilla rejilla--dos">
+        <figure class="grafico"><figcaption>Volumen útil de los embalses del SIN frente a un año antes (%)</figcaption><div id="g-embalse" class="lienzo"></div></figure>
+        <figure class="grafico"><figcaption id="cap-est-embalse">Embalse al cierre de cada mes frente a años anteriores (%)</figcaption><div id="g-est-embalse" class="lienzo"></div></figure>
       </div>
-    </article>
-    <article class="bloque">
-      <h3 class="hallazgo" data-titular="aportes"></h3>
-      <figure class="grafico"><figcaption>Aportes hídricos (GWh) frente a la media histórica</figcaption><div id="g-aportes" class="lienzo"></div></figure>
-    </article>
+      <p class="hallazgo hallazgo--menor" data-titular="aportes"></p>
+      <div class="rejilla rejilla--lateral">
+        <figure class="grafico"><figcaption>Aportes hídricos mensuales (GWh) frente a la media histórica</figcaption><div id="g-aportes" class="lienzo"></div></figure>
+        <figure class="grafico"><figcaption>Embalses de cada generador al último día (%)</figcaption><div id="g-embalse-agentes" class="barras-h"></div></figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="demanda" class="seccion" data-tono="demanda">
+    <div class="marco">
+      <h2>Demanda</h2>
+      <p class="hallazgo" data-titular="demanda"></p>
+      <div class="rejilla rejilla--dos">
+        <figure class="grafico"><figcaption>Demanda del SIN (GWh) y variación anual (%)</figcaption><div id="g-demanda" class="lienzo"></div></figure>
+        <figure class="grafico"><figcaption>Demanda real frente a la proyección de la UPME (GWh por mes)</figcaption><div id="g-upme" class="lienzo"></div></figure>
+      </div>
+    </div>
   </section>
 
   <section id="generacion" class="seccion" data-tono="generacion">
-    <h2 class="seccion__nombre">Generación</h2>
-    <article class="bloque">
-      <h3 class="hallazgo" data-titular="generacion"></h3>
+    <div class="marco">
+      <h2>Generación</h2>
+      <p class="hallazgo" data-titular="generacion"></p>
       <div class="rejilla rejilla--lateral">
         <figure class="grafico"><figcaption>Generación mensual por fuente (GWh)</figcaption><div id="g-matriz" class="lienzo"></div></figure>
         <figure class="grafico"><figcaption>Participación de cada fuente en 12 meses</figcaption><div id="g-participacion" class="barras-h"></div></figure>
       </div>
-    </article>
-    <article class="bloque">
-      <h3 class="hallazgo" data-titular="generadores"></h3>
-      <figure class="grafico"><figcaption>Los 10 mayores generadores en 12 meses (GWh)</figcaption><div id="g-generadores" class="barras-h barras-h--ancho"></div></figure>
-    </article>
+      <p class="hallazgo hallazgo--menor" data-titular="generadores"></p>
+      <figure class="grafico"><figcaption>Los 10 mayores generadores en 12 meses (GWh y participación)</figcaption><div id="g-generadores" class="barras-h barras-h--ancho"></div></figure>
+    </div>
   </section>
 
   <section id="transacciones" class="seccion" data-tono="transacciones">
-    <h2 class="seccion__nombre">Transacciones y contratos</h2>
-    <article class="bloque">
-      <h3 class="hallazgo" data-titular="bolsa"></h3>
+    <div class="marco">
+      <h2>Transacciones</h2>
+      <p class="hallazgo" data-titular="bolsa"></p>
       <figure class="grafico"><figcaption>Compras en bolsa del SIN: energía (GWh) y valor (miles de millones de COP)</figcaption><div id="g-bolsa" class="lienzo"></div></figure>
       <div class="rejilla rejilla--dos">
-        <figure class="grafico"><figcaption>Mayores compradores en bolsa, 12 meses (GWh)</figcaption><div id="g-compradores" class="barras-h"></div></figure>
-        <figure class="grafico"><figcaption>Mayores vendedores en bolsa, 12 meses (GWh)</figcaption><div id="g-vendedores" class="barras-h"></div></figure>
+        <figure class="grafico"><figcaption>Mayores compradores en bolsa en 12 meses (GWh)</figcaption><div id="g-compradores" class="barras-h"></div></figure>
+        <figure class="grafico"><figcaption>Mayores vendedores en bolsa en 12 meses (GWh)</figcaption><div id="g-vendedores" class="barras-h"></div></figure>
       </div>
-    </article>
-    <article class="bloque">
-      <h3 class="hallazgo" data-titular="contratos"></h3>
+      <p class="hallazgo hallazgo--menor" data-titular="contratos"></p>
       <div class="rejilla rejilla--lateral">
-        <figure class="grafico"><figcaption>Ventas en contratos frente a la demanda comercial (GWh)</figcaption><div id="g-cobertura" class="lienzo"></div></figure>
-        <figure class="grafico"><figcaption>Mayores vendedores en contratos, 12 meses (GWh)</figcaption><div id="g-vend-contratos" class="barras-h"></div></figure>
+        <figure class="grafico"><figcaption>Ventas en contratos frente a la demanda comercial (GWh) y cobertura (%)</figcaption><div id="g-cobertura" class="lienzo"></div></figure>
+        <figure class="grafico"><figcaption>Mayores vendedores en contratos en 12 meses (GWh)</figcaption><div id="g-vend-contratos" class="barras-h"></div></figure>
       </div>
-    </article>
+    </div>
   </section>
 
-  <section id="propio" class="seccion" data-tono="propio">
-    <h2 class="seccion__nombre">Posición de GECELCA</h2>
-    <article class="bloque">
-      <h3 class="hallazgo" data-titular="propio"></h3>
+  <section id="costos" class="seccion" data-tono="costos">
+    <div class="marco">
+      <h2>Costos del sistema</h2>
+      <p class="hallazgo" data-titular="restricciones"></p>
       <div class="rejilla rejilla--dos">
-        <figure class="grafico"><figcaption>Generación mensual por fuente (GWh)</figcaption><div id="g-propio-gen" class="lienzo"></div></figure>
-        <figure class="grafico"><figcaption>Ventas en contratos frente a recursos propios (GWh)</figcaption><div id="g-propio-contratos" class="lienzo"></div></figure>
-        <figure class="grafico"><figcaption>Neto en bolsa: ventas menos compras (GWh)</figcaption><div id="g-propio-neto" class="lienzo"></div></figure>
-        <div class="kpis kpis--columna" id="kpis-propio"></div>
+        <figure class="grafico"><figcaption>Restricciones, desviaciones y AGC (miles de millones de COP)</figcaption><div id="g-cargos" class="lienzo"></div></figure>
+        <figure class="grafico"><figcaption>Costo de restricciones por kWh de demanda comercial ($/kWh)</figcaption><div id="g-unitario" class="lienzo"></div></figure>
       </div>
-    </article>
+    </div>
   </section>
 
   <section id="metodologia" class="seccion" data-tono="anexo">
-    <h2 class="seccion__nombre">Nota metodológica</h2>
-    <div class="metodo">
-      <dl>
-        <dt>Fuente</dt><dd>API pública de XM: Sinergox (servapibi.xm.com.co) y SIMEM (simem.co). No requiere credenciales. Los datos se descargan cada día de forma automática.</dd>
+    <div class="marco">
+      <h2>Metodología</h2>
+      <dl class="metodo">
+        <dt>Fuente</dt><dd>API pública de XM: Sinergox (servapibi.xm.com.co) y SIMEM (simem.co). No requieren credenciales. Los datos se descargan cada día de forma automática.</dd>
         <dt>Periodo</dt><dd>Los últimos 12 meses con transacciones publicadas, comparados con los mismos meses del año anterior. Precio, embalses y aportes llegan hasta el último día publicado.</dd>
         <dt>Precio de bolsa</dt><dd>Promedio aritmético de los precios horarios (PrecBolsNaci).</dd>
-        <dt>Embalses</dt><dd>Volumen útil del SIN (PorcVoluUtilDiar). El color del indicador es la condición del Estatuto de Riesgo de Desabastecimiento publicada en SIMEM (ebc2d1).</dd>
-        <dt>Agentes</dt><dd>Por código SIC, es decir, por negocio (GECG es GECELCA generación y GECC, comercialización). La concentración (HHI y participación de los 3 mayores) se calcula por grupo empresarial.</dd>
+        <dt>Embalses</dt><dd>Volumen útil del SIN (PorcVoluUtilDiar). La condición del sistema es la que publica SIMEM según el Estatuto de Riesgo de Desabastecimiento (conjunto ebc2d1).</dd>
+        <dt>Agentes</dt><dd>Por código SIC, es decir, por negocio de cada empresa. La concentración (HHI y participación de los 3 mayores) se calcula por grupo empresarial.</dd>
         <dt>Cobertura</dt><dd>100% menos las compras en bolsa de los comercializadores sobre la demanda comercial.</dd>
-        <dt>Neto en bolsa</dt><dd>Ventas menos compras en bolsa, en GWh. No se valoriza: la liquidación oficial es la de XM.</dd>
       </dl>
-      <p class="descarga">Los datos que alimentan esta página están en <a href="data/mem.json">data/mem.json</a>.</p>
+      <p class="descarga">Los datos de esta página están en <a href="data/mem.json">data/mem.json</a>.</p>
     </div>
   </section>
 </main>
 
 <footer class="pie">
-  <div class="marco">
-    <p id="pie-texto">Fuente: XM, API Sinergox y SIMEM.</p>
-  </div>
+  <div class="marco"><p id="pie-texto">Fuente: XM, API Sinergox y SIMEM.</p></div>
 </footer>
 
 <div class="aviso-tooltip" id="tooltip" role="status" aria-live="polite" hidden></div>

@@ -1,120 +1,140 @@
-/* Portal del Mercado de Energía Mayorista · identidad GECELCA
-   Un solo gesto fuerte: el cabezote navy con el hallazgo del mes. Todo lo demás es papel claro y datos. */
+/* Mercado de Energía Mayorista de Colombia
+   Gesto principal: "Agua y precio", el embalse como área y la bolsa como línea, bajo el titular del mes.
+   El resto es papel frío, tinta y datos. */
 :root {
-  --navy: #002F6D;
-  --azul: #0050B6;
-  --celeste: #91D9EA;
-  --verde: #00A54E;
-  --papel: #F3F5F8;
-  --tinta: #1A1A1A;
-  --gris: #5B6676;          /* texto secundario: contraste AA sobre blanco y papel */
-  --linea: #D9DEE5;
-  --ambar: #F2A900;
-  --rojo: #D64545;
-  --tono: var(--azul);       /* color de la sección en curso */
-  --fuente: "Urbanist", "Segoe UI", system-ui, sans-serif;
+  --tinta: #12232E;
+  --gris: #56656F;            /* texto secundario, contraste AA sobre papel y blanco */
+  --papel: #F4F6F5;
+  --blanco: #FFFFFF;
+  --linea: #D7DEDB;
+  --agua: #1D6F8F;
+  --agua-claro: #9CCFE0;
+  --precio: #D98E04;
+  --precio-texto: #9A6300;    /* ámbar oscuro para texto */
+  --sube: #B3412F;
+  --baja: #2F7D4F;
+  --tono: var(--tinta);
+  --titulos: "Barlow Semi Condensed", "Arial Narrow", sans-serif;
+  --texto: "Barlow", "Segoe UI", system-ui, sans-serif;
 }
 
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; scroll-padding-top: 4rem; }
+html { scroll-behavior: smooth; scroll-padding-top: 3.5rem; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
-body { margin: 0; background: var(--papel); color: var(--tinta); font: 400 1rem/1.5 var(--fuente); font-variant-numeric: tabular-nums; }
-a { color: var(--azul); }
-:focus-visible { outline: 3px solid var(--azul); outline-offset: 2px; }
-.marco { max-width: 1200px; margin: 0 auto; padding: 0 1.5rem; }
-.saltar { position: absolute; left: -999px; top: 0; background: #fff; padding: .5rem 1rem; z-index: 10; }
+body { margin: 0; background: var(--papel); color: var(--tinta); font: 400 1rem/1.55 var(--texto); font-variant-numeric: tabular-nums; }
+a { color: var(--agua); }
+:focus-visible { outline: 3px solid var(--precio); outline-offset: 2px; }
+.marco { max-width: 1240px; margin: 0 auto; padding: 0 1.5rem; }
+.saltar { position: absolute; left: -999px; top: 0; background: var(--blanco); padding: .5rem 1rem; z-index: 10; }
 .saltar:focus { left: 1rem; }
 
-/* ---------- cabezote */
-.cabezote { background: var(--navy); color: #fff; }
-.cabezote__fila { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding-top: 1.25rem; flex-wrap: wrap; }
-.marca { margin: 0; font-weight: 700; font-size: 1.05rem; letter-spacing: .02em; }
-.corte { margin: 0; color: var(--celeste); font-size: .875rem; }
-.cabezote__titulo { padding-top: 2.5rem; padding-bottom: 2.25rem; }
-.cabezote__tema { margin: 0 0 .75rem; color: var(--celeste); font-size: 1rem; }
-.cabezote h1 { margin: 0; max-width: 30ch; font-size: clamp(1.6rem, 3.4vw, 2.6rem); line-height: 1.15; font-weight: 600; }
+/* ---------- barra superior */
+.barra { position: sticky; top: 0; z-index: 5; background: var(--tinta); }
+.barra__fila { display: flex; align-items: center; gap: 1.5rem; }
+.sitio { color: var(--blanco); font: 600 1.05rem/1 var(--titulos); text-decoration: none; white-space: nowrap; padding: .9rem 0; }
+.barra ul { display: flex; list-style: none; margin: 0 0 0 auto; padding: 0; overflow-x: auto; scrollbar-width: none; }
+.barra ul a { display: block; padding: .95rem .7rem .8rem; color: #C9D3D8; text-decoration: none; font-size: .9375rem; white-space: nowrap; border-bottom: 3px solid transparent; }
+.barra ul a:hover, .barra ul a[aria-current="true"] { color: var(--blanco); border-bottom-color: var(--precio); }
+@media (max-width: 900px) { .sitio { display: none; } .barra ul { margin-left: 0; } }
 
-.navegacion { position: sticky; top: 0; z-index: 5; background: var(--navy); border-top: 1px solid rgba(145, 217, 234, .25); }
-.cabezote { position: relative; }
-.navegacion ul { display: flex; gap: .25rem; list-style: none; margin: 0 auto; overflow-x: auto; scrollbar-width: none; }
-.navegacion a { display: block; padding: .8rem .9rem; color: #fff; text-decoration: none; font-size: .9375rem; white-space: nowrap; border-bottom: 3px solid transparent; }
-.navegacion a:hover, .navegacion a[aria-current="true"] { border-bottom-color: var(--verde); }
+/* ---------- portada: el titular y "Agua y precio" */
+.portada { background: var(--blanco); padding: 3rem 0 2rem; border-bottom: 1px solid var(--linea); }
+.portada h1 { margin: 0; max-width: 24ch; font: 600 clamp(2rem, 4.6vw, 3.6rem)/1.05 var(--titulos); letter-spacing: -.01em; }
+.portada__contexto { margin: 1rem 0 2rem; color: var(--gris); font-size: 1.0625rem; max-width: 70ch; }
+.agua-precio { margin: 0; }
+.agua-precio figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .5rem 2rem; margin-bottom: .5rem; }
+.agua-precio figcaption span { font: 600 1.25rem/1.2 var(--titulos); }
+.leyenda--portada { margin: 0; }
+.leyenda--portada i.area { width: 1rem; height: .7rem; background: var(--agua-claro); border-top: 2px solid var(--agua); }
+.leyenda--portada i.linea { width: 1.1rem; height: 3px; background: var(--precio); }
+
+/* ---------- tablero de indicadores: una sola pieza con divisiones, no tarjetas sueltas */
+.tablero-sec { padding: 2rem 0 0; }
+.tablero { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--blanco); }
+.ind { padding: 1.25rem 1.25rem 1.1rem; border-right: 1px solid var(--linea); border-bottom: 1px solid var(--linea); }
+.ind:nth-child(4n) { border-right: 0; }
+.ind:nth-last-child(-n + 4) { border-bottom: 0; }
+.ind__rotulo { margin: 0; color: var(--gris); font-size: .875rem; }
+.ind__valor { margin: .2rem 0 0; font: 600 2.4rem/1.05 var(--titulos); }
+.ind__unidad { font: 500 1rem var(--texto); color: var(--gris); margin-left: .3rem; }
+.ind__variacion { margin: .45rem 0 0; font-size: .9375rem; }
+.ind__nota { margin: .15rem 0 0; font-size: .8125rem; color: var(--gris); }
+.ind__estado { display: inline-block; margin-top: .45rem; padding: .1rem .5rem; font-size: .8125rem; font-weight: 600; color: var(--blanco); }
+.ind__estado[data-estado="verde"] { background: var(--baja); }
+.ind__estado[data-estado="ambar"] { background: var(--precio-texto); }
+.ind__estado[data-estado="rojo"] { background: var(--sube); }
+.ind__estado[data-estado="gris"] { background: var(--gris); }
+@media (max-width: 960px) {
+  .tablero { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ind:nth-child(n) { border-right: 1px solid var(--linea); border-bottom: 1px solid var(--linea); }
+  .ind:nth-child(2n) { border-right: 0; }
+  .ind:nth-last-child(-n + 2) { border-bottom: 0; }
+}
+@media (max-width: 520px) { .tablero { grid-template-columns: 1fr; } .ind:nth-child(n) { border-right: 0; border-bottom: 1px solid var(--linea); } .ind:last-child { border-bottom: 0; } }
 
 /* ---------- secciones */
-.seccion { padding: 3rem 0 1rem; }
-.seccion[data-tono="mercado"] { --tono: var(--azul); }
-.seccion[data-tono="hidrologia"] { --tono: var(--celeste); }
-.seccion[data-tono="generacion"] { --tono: var(--navy); }
-.seccion[data-tono="transacciones"], .seccion[data-tono="propio"] { --tono: var(--verde); }
+.seccion { padding: 3.5rem 0 1rem; }
+.seccion[data-tono="precio"] { --tono: var(--precio); }
+.seccion[data-tono="agua"] { --tono: var(--agua); }
+.seccion[data-tono="demanda"] { --tono: #4F6D7A; }
+.seccion[data-tono="generacion"] { --tono: #3E3A36; }
+.seccion[data-tono="transacciones"] { --tono: #2F7D4F; }
+.seccion[data-tono="costos"] { --tono: #B3412F; }
 .seccion[data-tono="anexo"] { --tono: var(--gris); }
-.seccion__nombre { display: flex; align-items: center; gap: .6rem; margin: 0 0 1.25rem; font-size: 1rem; font-weight: 600; color: var(--gris); }
-.seccion__nombre::before { content: ""; width: 1.5rem; height: 4px; background: var(--tono); }
-
-.bloque { margin-bottom: 2.5rem; }
-.hallazgo { margin: 0 0 1rem; max-width: 62ch; font-size: clamp(1.2rem, 2vw, 1.5rem); line-height: 1.3; font-weight: 600; color: var(--navy); }
+.seccion h2 { margin: 0 0 .75rem; padding-left: .8rem; border-left: 5px solid var(--tono); font: 700 1.9rem/1.1 var(--titulos); }
+.hallazgo { margin: 0 0 1.25rem; max-width: 68ch; font-size: 1.1875rem; line-height: 1.45; }
+.hallazgo--menor { margin-top: 1.75rem; font-size: 1.0625rem; color: var(--tinta); }
 .hallazgo:empty { display: none; }
+.estatuto { margin: -.5rem 0 1.25rem; font-size: .9375rem; }
+.estatuto b { padding: .1rem .5rem; color: var(--blanco); }
 
 .rejilla { display: grid; gap: 1rem; margin-bottom: 1rem; }
 .rejilla--dos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .rejilla--lateral { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start; }
-.tarjetas { display: grid; gap: 1rem; }
 @media (max-width: 860px) { .rejilla--dos, .rejilla--lateral { grid-template-columns: 1fr; } }
 
+/* cifras laterales del precio */
+.cifras { margin: 0; background: var(--blanco); padding: .5rem 1.25rem; }
+.cifras div { padding: .85rem 0; border-bottom: 1px solid var(--linea); }
+.cifras div:last-child { border-bottom: 0; }
+.cifras dt { color: var(--gris); font-size: .875rem; }
+.cifras dd { margin: .1rem 0 0; font: 600 1.9rem/1.1 var(--titulos); }
+.cifras dd small { font: 500 .9375rem var(--texto); color: var(--gris); margin-left: .3rem; }
+.cifras p { margin: .2rem 0 0; font-size: .875rem; }
+
 /* ---------- gráficos */
-.grafico { margin: 0; background: #fff; padding: 1rem 1.1rem .75rem; }
+.grafico { margin: 0; background: var(--blanco); padding: 1rem 1.15rem .75rem; }
 .grafico figcaption { font-size: .9375rem; font-weight: 600; margin-bottom: .5rem; }
 .lienzo { position: relative; height: 280px; }
-.lienzo svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.lienzo--alto { height: 340px; }
+.agua-precio .lienzo { background: var(--blanco); }
+.lienzo svg { display: block; width: 100%; overflow: visible; }
 .leyenda { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin: 0 0 .4rem; padding: 0; list-style: none; font-size: .8125rem; color: var(--gris); }
 .leyenda li { display: flex; align-items: center; gap: .4rem; }
 .leyenda i { width: .9rem; height: 3px; display: inline-block; }
 .leyenda i.barra { height: .6rem; }
-.eje text { fill: var(--gris); font-size: 11px; font-family: var(--fuente); }
-.eje line, .rejilla-h line { stroke: var(--linea); }
+.eje text { fill: var(--gris); font-size: 11px; font-family: var(--texto); }
+.rejilla-h line { stroke: var(--linea); }
 .guia { stroke: var(--tinta); stroke-dasharray: 2 3; }
 .sin-dato { display: grid; place-items: center; height: 100%; color: var(--gris); font-size: .9375rem; text-align: center; padding: 1rem; }
 
 .barras-h { display: grid; gap: .35rem; }
 .barras-h .fila { display: grid; grid-template-columns: 9.5rem 1fr 7.5rem; align-items: center; gap: .6rem; font-size: .875rem; }
-.barras-h--ancho .fila { grid-template-columns: 12rem 1fr 8rem; }
+.barras-h--ancho .fila { grid-template-columns: 13rem 1fr 8rem; }
 @media (max-width: 520px) { .barras-h .fila, .barras-h--ancho .fila { grid-template-columns: 7.5rem 1fr 6.5rem; font-size: .8125rem; } }
 .barras-h .nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.barras-h .pista { background: var(--papel); height: 1.1rem; }
-.barras-h .barra { height: 100%; background: var(--azul); }
-.barras-h .fila.propio .barra { background: var(--verde); }
-.barras-h .fila.propio .nombre { font-weight: 700; }
+.barras-h .pista { background: var(--papel); height: 1.05rem; }
+.barras-h .barra { height: 100%; background: var(--tono); }
 .barras-h .valor { text-align: right; white-space: nowrap; }
 
-.aviso-tooltip { position: fixed; z-index: 20; pointer-events: none; background: var(--tinta); color: #fff; padding: .5rem .65rem; font-size: .8125rem; line-height: 1.4; max-width: 18rem; }
+.aviso-tooltip { position: fixed; z-index: 20; pointer-events: none; background: var(--tinta); color: var(--blanco); padding: .5rem .65rem; font-size: .8125rem; line-height: 1.45; max-width: 18rem; }
 .aviso-tooltip b { font-weight: 600; }
 
-/* ---------- indicadores */
-.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
-.kpis--columna { grid-template-columns: 1fr; }
-@media (max-width: 1000px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kpis--columna { grid-template-columns: 1fr; } }
-@media (max-width: 520px) { .kpis { grid-template-columns: 1fr; } }
-.kpi { position: relative; background: #fff; padding: 1.1rem 1.1rem 1rem; border-top: 4px solid var(--tono); }
-.kpi[data-tono="mercado"] { --tono: var(--azul); }
-.kpi[data-tono="hidrologia"] { --tono: var(--celeste); }
-.kpi[data-tono="generacion"] { --tono: var(--navy); }
-.kpi[data-tono="transacciones"], .kpi[data-tono="propio"] { --tono: var(--verde); }
-.kpi__rotulo { margin: 0 0 .35rem; color: var(--gris); font-size: .875rem; padding-right: 1.5rem; }
-.kpi__valor { margin: 0; font-size: 2.25rem; line-height: 1.1; font-weight: 600; color: var(--navy); }
-.kpi__unidad { font-size: .9375rem; font-weight: 500; color: var(--gris); margin-left: .3rem; }
-.kpi__variacion { margin: .5rem 0 0; font-size: .9375rem; color: var(--navy); }
-.kpi__nota { margin: .2rem 0 0; font-size: .8125rem; color: var(--gris); }
-.kpi__semaforo { position: absolute; top: 1.1rem; right: 1.1rem; width: .8rem; height: .8rem; border-radius: 50%; }
-.kpi__semaforo[data-estado="verde"] { background: var(--verde); }
-.kpi__semaforo[data-estado="ambar"] { background: var(--ambar); }
-.kpi__semaforo[data-estado="rojo"] { background: var(--rojo); }
-.kpi__semaforo[data-estado="gris"] { background: var(--linea); }
-
 /* ---------- metodología y pie */
-.metodo { background: #fff; padding: 1.5rem; max-width: 80ch; }
-.metodo dl { margin: 0; display: grid; grid-template-columns: 10rem 1fr; gap: .6rem 1.25rem; }
-.metodo dt { font-weight: 600; color: var(--navy); }
+.metodo { margin: 0; background: var(--blanco); padding: 1.5rem; max-width: 84ch; display: grid; grid-template-columns: 10rem 1fr; gap: .6rem 1.25rem; }
+.metodo dt { font-weight: 600; }
 .metodo dd { margin: 0; }
-@media (max-width: 600px) { .metodo dl { grid-template-columns: 1fr; } .metodo dd { margin-bottom: .5rem; } }
-.descarga { margin: 1.25rem 0 0; font-size: .9375rem; }
-.pie { margin-top: 2rem; padding: 1.5rem 0 2rem; border-top: 1px solid var(--linea); color: var(--gris); font-size: .875rem; }
+@media (max-width: 600px) { .metodo { grid-template-columns: 1fr; } .metodo dd { margin-bottom: .5rem; } }
+.descarga { margin: 1rem 0 0; font-size: .9375rem; }
+.pie { margin-top: 3rem; padding: 1.5rem 0 2rem; background: var(--tinta); color: #C9D3D8; font-size: .875rem; }
 .pie p { margin: 0; max-width: 90ch; }

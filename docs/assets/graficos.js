@@ -52,7 +52,7 @@
     cont.innerHTML = "";
     const todas = o.series.flatMap((s) => s.v).filter((v) => v !== null && v !== undefined);
     if (!o.x || !o.x.length || !todas.length) return vacio(cont);
-    const hLey = leyenda(cont, o.series);
+    const hLey = o.sinLeyenda ? 0 : leyenda(cont, o.series);
     const W = cont.clientWidth, H = cont.clientHeight - hLey;
     const s1 = o.series.filter((s) => s.eje !== 2), s2 = o.series.filter((s) => s.eje === 2);
     const n = o.x.length;
@@ -70,6 +70,7 @@
       vals = vals.filter((v) => v !== null && v !== undefined);
       let mn = Math.min(...vals), mx = Math.max(...vals);
       if (o.cero !== false || ss.some((s) => s.tipo === "barra")) mn = Math.min(0, mn);
+      if (ss.length && ss.every((s) => s.min !== undefined)) mn = Math.min(mn, ss[0].min);
       const pad = (mx - mn) * 0.04;
       return escala(mn === 0 ? 0 : mn - pad, mx + pad);
     };
@@ -88,10 +89,10 @@
     const eje = el("g", { class: "eje" }, svg);
     e1.ticks.forEach((t) => {
       el("line", { x1: m.l, x2: W - m.r, y1: y(t, e1), y2: y(t, e1) }, rej);
-      el("text", { x: m.l - 6, y: y(t, e1) + 4, "text-anchor": "end" }, eje).textContent = fmt(t, Math.abs(t) < 10 && t % 1 ? 1 : 0);
+      el("text", { x: m.l - 6, y: y(t, e1) + 4, "text-anchor": "end" }, eje).textContent = fmt(t, Math.abs(t) < 10 && t % 1 ? 1 : 0) + (o.sufEje1 || "");
     });
     if (e2) e2.ticks.forEach((t) => {
-      el("text", { x: W - m.r + 6, y: y(t, e2) + 4 }, eje).textContent = fmt(t, 0) + (o.suf2 || "");
+      el("text", { x: W - m.r + 6, y: y(t, e2) + 4 }, eje).textContent = fmt(t, 0) + (o.sufEje2 ?? o.suf2 ?? "");
     });
     // etiquetas del eje x: todas si caben; en series diarias, el primer día de cada mes
     let marcas = [];
@@ -131,7 +132,20 @@
         });
       }
     }
-    // líneas
+    // áreas (detrás) y líneas
+    o.series.filter((s) => s.tipo === "area").forEach((s) => {
+      const e = s.eje === 2 ? e2 : e1, base = y(e.min, e);
+      let tramo = [];
+      const cerrar = () => {
+        if (tramo.length > 1) {
+          const d = `M${tramo[0][0]},${base}` + tramo.map(([a, b]) => `L${a},${b}`).join("") + `L${tramo[tramo.length - 1][0]},${base}Z`;
+          el("path", { d, fill: s.relleno || s.c, "fill-opacity": s.opacidad ?? 0.35, stroke: "none" }, svg);
+        }
+        tramo = [];
+      };
+      s.v.forEach((v, i) => { if (v === null || v === undefined) cerrar(); else tramo.push([x(i).toFixed(1), y(v, e).toFixed(1)]); });
+      cerrar();
+    });
     o.series.filter((s) => s.tipo !== "barra").forEach((s) => {
       const e = s.eje === 2 ? e2 : e1;
       let d = "", abierto = false;
@@ -170,7 +184,7 @@
     const max = o.max || Math.max(...items.map((d) => d.valor || 0));
     items.forEach((d) => {
       const fila = document.createElement("div");
-      fila.className = "fila" + (d.propio ? " propio" : "");
+      fila.className = "fila";
       const pista = `<div class="pista"><div class="barra" style="width:${Math.max(0, (d.valor / max) * 100)}%${d.color ? `;background:${d.color}` : ""}"></div></div>`;
       fila.innerHTML = `<span class="nombre" title="${d.nombre}">${d.nombre}</span>${pista}<span class="valor">${d.texto || fmt(d.valor, o.dec ?? 0, o.suf || "")}</span>`;
       cont.appendChild(fila);

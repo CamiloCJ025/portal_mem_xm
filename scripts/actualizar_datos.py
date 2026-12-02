@@ -34,7 +34,6 @@ GWH = 1e-6          # kWh -> GWh
 MILMILL = 1e-9      # COP -> miles de millones
 
 # ---------------------------------------------------------------------- configuración
-PROPIO, NOMBRE_PROPIO = "GEC", "GECELCA"
 ANIOS_HISTORIA, MESES_FORWARD, TOP_N = 5, 18, 10
 NOMBRES_CORTOS = {
     "EPM": "EPM", "END": "Enel Colombia", "ISG": "ISAGEN", "CHV": "AES Colombia", "GEC": "GECELCA", "EPS": "Celsia",
@@ -148,15 +147,14 @@ def nombres_agentes(ag: pd.DataFrame) -> tuple[dict, dict]:
 
 
 def ranking(df: pd.DataFrame, nombres: dict, n=TOP_N) -> list[dict]:
-    """Top N por código SIC; el agente propio siempre aparece."""
+    """Top N agentes por código SIC."""
     if df.empty:
         return []
     t = df.groupby("codigo")["gwh"].sum().sort_values(ascending=False)
     t = t[t > 0]
     total = t.sum()
-    sel = list(t.index[:n]) + [c for c in t.index[n:] if c.startswith(PROPIO)][:3]
-    return [{"agente": nombres.get(c, c), "codigo": c, "gwh": r(t[c], 1), "part": r(t[c] / total * 100, 1),
-             "propio": c.startswith(PROPIO), "puesto": int(list(t.index).index(c)) + 1} for c in sel]
+    return [{"agente": nombres.get(c, c), "codigo": c, "gwh": r(t[c], 1), "part": r(t[c] / total * 100, 1), "puesto": i + 1}
+            for i, c in enumerate(t.index[:n])]
 
 
 # ---------------------------------------------------------------------- proceso
@@ -275,7 +273,7 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
         central_ag = rh.sort_values("o").drop_duplicates("n").set_index("n")["CompanyCode"].to_dict()
         ea["agente"] = ea["codigo"].str.strip().str.upper().map(EMBALSE_CENTRAL).map(lambda c: central_ag.get(_norm(c), "") if isinstance(c, str) else "")
         ea = ea[ea["agente"] != ""].groupby("agente")[["vol", "cap"]].sum()
-        emb_rank = [{"agente": nombres.get(a, a), "pct": r(x.vol / x.cap * 100, 1), "propio": a.startswith(PROPIO)}
+        emb_rank = [{"agente": nombres.get(a, a), "pct": r(x.vol / x.cap * 100, 1), "capacidad": r(x.cap * GWH, 0)}
                     for a, x in ea.sort_values("cap", ascending=False).iterrows() if x.cap > 0]
         emb_rank.sort(key=lambda d: -(d["pct"] or 0))
     else:
@@ -311,7 +309,7 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
     gg = g12[g12["agente"] != ""].assign(g=lambda d: d["agente"].str[:3]).groupby("g")["gwh"].sum()
     sh = gg / gg.sum() * 100
     hhi, cr3 = float((sh ** 2).sum()), float(sh.sort_values(ascending=False).head(3).sum())
-    propio_part = float(sh.get(PROPIO, 0))
+    top_grupos = [{"grupo": grupos.get(g, g), "part": r(v, 1)} for g, v in sh.sort_values(ascending=False).head(5).items()]
 
     # ---------------- transacciones
     d_tot, d_var = v12(DEM)
@@ -320,17 +318,6 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
     cob12 = 100 - cb_com["gwh"].sum() / DCOM.reindex(idx12).sum() * 100
     cbm, _, cb_aa = vm(CBS)
     rk_cb, rk_vb, rk_vc = (ranking(tx[k], nombres) for k in ("cb", "vb", "vc"))
-
-    # ---------------- agente propio
-    gprop = g12[g12["agente"].str.startswith(PROPIO)]
-    gpf = gprop.assign(mes=gprop["Date"].dt.to_period("M")).groupby(["mes", "fuente"])["gwh"].sum().unstack(fill_value=0)
-    vc_p = tx["vc"][tx["vc"]["codigo"].str.startswith(PROPIO)].pipe(lambda d: mensual(d, "gwh"))
-    cc_p = tx["cc"][tx["cc"]["codigo"].str.startswith(PROPIO)].pipe(lambda d: mensual(d, "gwh"))
-    vb_p = tx["vb"][tx["vb"]["codigo"].str.startswith(PROPIO)].pipe(lambda d: mensual(d, "gwh"))
-    cb_p = tx["cb"][tx["cb"]["codigo"].str.startswith(PROPIO)].pipe(lambda d: mensual(d, "gwh"))
-    gi_p = gi[gi["agente"].str.startswith(PROPIO)].pipe(lambda d: mensual(d, "gwh"))
-    neto = vb_p.reindex(idx12).fillna(0) - cb_p.reindex(idx12).fillna(0)
-    balance = vc_p.reindex(idx12).sum() / (gi_p.reindex(idx12).sum() + cc_p.reindex(idx12).sum()) * 100
 
     # ---------------- contratos futuros (SIMEM 178428)
     fwd = {"x": [], "ppp": [], "p5": [], "p95": [], "publicacion": None}
@@ -369,17 +356,14 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
                               + (f"; el mercado a futuro negocia {fnum(fwd12)} $/kWh para los próximos 12 meses" if not math.isnan(fwd12) else "")),
         "demanda": f"La demanda del SIN sumó {fnum(DEM.get(mf, np.nan))} GWh en {mtxt}, {signo(vm(DEM)[2])} frente al año anterior",
         "restricciones": f"Restricciones por ${fnum(rest_mes, 1)} mil millones en {mtxt}, {fnum(rest_unit, 1)} $/kWh de demanda comercial",
-        "embalses": f"Embalses en {fnum(e_pct, 1)}% al {fecha(e_fecha)}, {signo(e_pct - e_aa, 1, 'pp')} frente a un año atrás"
-                    + (f". Condición del Estatuto: {condicion}" if condicion else ""),
+        "embalses": f"Embalses en {fnum(e_pct, 1)}% al {fecha(e_fecha)}, {signo(e_pct - e_aa, 1, 'pp')} frente a un año atrás",
         "aportes": f"Aportes al {fnum(a_mes)}% de la media histórica en {mtxt}; {deficit} de los últimos 12 meses estuvieron por debajo del 90%",
         "generacion": f"El SIN generó {fnum(g_tot / 1000, 1)} TWh en 12 meses, {signo(g_var)} anual: térmica {fnum(termica)}%, "
                       f"solar y eólica {fnum(fncer, 1)}%",
-        "generadores": f"Los 3 mayores grupos concentran {fnum(cr3)}% de la generación (HHI {fnum(hhi)}); {NOMBRE_PROPIO} aporta "
-                       f"{fnum(propio_part, 1)}%",
+        "generadores": f"Los 3 mayores grupos empresariales concentran {fnum(cr3)}% de la generación (HHI {fnum(hhi)}); "
+                       f"{top_grupos[0]['grupo']} lidera con {fnum(top_grupos[0]['part'], 1)}%" if top_grupos else "Sin datos de generación por agente",
         "bolsa": f"Compras en bolsa por {fnum(cbm)} GWh (${fnum(CBC.get(mf, np.nan))} mil millones) en {mtxt}, {signo(cb_aa)} anual",
         "contratos": f"La demanda comercial quedó cubierta en {fnum(COB.get(mf, np.nan), 1)}% con contratos en {mtxt}",
-        "propio": f"{NOMBRE_PROPIO} generó {fnum(gprop['gwh'].sum())} GWh en 12 meses ({fnum(propio_part, 1)}% del SIN) y su neto en "
-                  f"bolsa fue de {fvar(neto.sum(), 0, '')} GWh",
     }
 
     kpis = [
@@ -406,7 +390,7 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
     return {
         "meta": {"generado": datetime.now(timezone(timedelta(hours=-5))).strftime("%Y-%m-%d %H:%M"),
                  "corte_diario": fecha(corte_d), "corte_tx": fecha(corte_tx), "mes": mtxt, "mes_largo": mes_l(mf),
-                 "periodo": f"{mes_l(meses[0])} a {mes_l(mf)}", "propio": NOMBRE_PROPIO, "anios_historia": ANIOS_HISTORIA},
+                 "periodo": f"{mes_l(meses[0])} a {mes_l(mf)}", "anios_historia": ANIOS_HISTORIA},
         "titulares": tit,
         "kpis": kpis,
         "precio": {
@@ -435,14 +419,10 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
                     "pct": [r(APO.get(p, np.nan) / MED.get(p, np.nan) * 100, 0) for p in idx12]},
         "generacion": {"x": X12, "fuentes": {f: serie(gf[f], idx12, 0) for f in fuentes},
                        "participacion": {f: r(part.get(f, 0), 1) for f in fuentes}},
-        "generadores": {"ranking": rk_gen, "hhi": r(hhi, 0), "cr3": r(cr3, 1), "propio": r(propio_part, 1)},
+        "generadores": {"ranking": rk_gen, "hhi": r(hhi, 0), "cr3": r(cr3, 1), "grupos": top_grupos},
         "bolsa": {"x": X12, "gwh": serie(CBS, idx12, 0), "cop": serie(CBC, idx12, 1), "compradores": rk_cb, "vendedores": rk_vb},
         "contratos": {"x": X12, "ventas": serie(VCS, idx12, 0), "demanda": serie(DCOM, idx12, 0), "cobertura": serie(COB, idx12, 1),
                       "vendedores": rk_vc},
-        "propio": {"x": X12, "fuentes": {f: serie(gpf[f], idx12, 0) for f in FUENTES_ORDEN if f in gpf.columns},
-                   "ventas_contratos": serie(vc_p, idx12, 0), "gen_ideal": serie(gi_p, idx12, 0), "compras_contratos": serie(cc_p, idx12, 0),
-                   "neto_bolsa": [r(v, 0) for v in neto], "balance": r(balance, 0), "generacion": r(gprop["gwh"].sum(), 0),
-                   "participacion": r(propio_part, 1)},
     }
 
 

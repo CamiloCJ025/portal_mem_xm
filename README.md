@@ -1,7 +1,7 @@
 # Portal del Mercado de Energía Mayorista
 
 Portal web público con el seguimiento del Mercado de Energía Mayorista (MEM) de Colombia: precio de bolsa,
-contratos, demanda, restricciones, embalses, aportes, generación, transacciones y la posición de GECELCA.
+contratos, demanda, embalses, aportes, generación, transacciones y costos del sistema.
 
 **Sitio:** https://camilocj025.github.io/portal_mem_xm/
 
