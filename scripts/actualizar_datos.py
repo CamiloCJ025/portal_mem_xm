@@ -244,6 +244,11 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
     gen_r = xm.horaria("Gene", "Recurso", d_ini, corte_d)                  # kWh del día
     seg_r = xm.horaria("GeneSeguridad", "Recurso", d_ini, corte_d)         # kWh del día
     cap_r = xm.diaria("CapEfecNeta", "Recurso", corte_d - timedelta(days=6), corte_d)
+    ph = xm.horas("PrecBolsNaci", "Sistema", d_ini, corte_d)               # $/kWh por hora
+    gh = xm.horas("Gene", "Sistema", d_ini, corte_d)                       # kWh por hora
+    ofe = xm.diaria("PrecOferDesp", "Recurso", d_ini, corte_d)             # $/kWh, precio de oferta de despacho
+    if ofe.empty:
+        ofe = xm.horaria("PrecOferDesp", "Recurso", d_ini, corte_d, "mean")
     emb_ag = pd.merge(xm.diaria("VoluUtilDiarEner", "Embalse", corte_d - timedelta(days=6), corte_d).rename(columns={"valor": "vol"}),
                       xm.diaria("CapaUtilDiarEner", "Embalse", corte_d - timedelta(days=6), corte_d).rename(columns={"valor": "cap"}),
                       on=["Date", "codigo"])
@@ -459,6 +464,10 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
     gen_dia_pl = gr_r.groupby(["codigo", "Date"])["valor"].sum().unstack().reindex(columns=dias_r) if len(gr_r) else pd.DataFrame()
     seg_dia_pl = sr_r.groupby(["codigo", "Date"])["valor"].sum().unstack().reindex(columns=dias_r) if len(sr_r) else pd.DataFrame()
     cap_r_ult = cap_r.sort_values("Date").drop_duplicates("codigo", keep="last").set_index("codigo")["valor"] / 1000 if len(cap_r) else cap_ult
+    ofe_pl = ofe.groupby(["codigo", "Date"])["valor"].mean().unstack().reindex(columns=dias_r) if len(ofe) else pd.DataFrame()
+    horas_dia = lambda df, esc, dec: ({d.strftime("%Y-%m-%d"): [r(v * esc, dec) for v in fila.values]
+                                       for d, fila in df.groupby("Date")[[c for c in df.columns if c.startswith("h")]].sum(min_count=1).iterrows()}
+                                      if len(df) else {})
     lista = lambda fila, esc, dec: [r(v * esc, dec) if v == v else None for v in fila]
     plantas_r = []
     for c in disp_dia_pl.index:
@@ -470,12 +479,13 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
                           "tec": str(info["tec"].get(c, "Sin clasificar")), "cap": r(cap_r_ult.get(c, np.nan), 1),
                           "disp": lista(v.values, 1, 1),
                           "gen": lista(gen_dia_pl.loc[c].values, 1 / 24000, 1) if c in gen_dia_pl.index else [None] * len(dias_r),
-                          "seg": lista(seg_dia_pl.loc[c].values, GWH, 3) if c in seg_dia_pl.index else [None] * len(dias_r)})
+                          "seg": lista(seg_dia_pl.loc[c].values, GWH, 3) if c in seg_dia_pl.index else [None] * len(dias_r),
+                          "ofe": lista(ofe_pl.loc[c].values, 1, 1) if c in ofe_pl.index else [None] * len(dias_r)})
     reciente = {
         "x": xr, "dias": DIAS_RECIENTES,
         "ultimo": {"precio": ultimo_dia(pb), "demanda": ultimo_dia(dem), "generacion": ultimo_dia(gen), "embalse": ultimo_dia(vol),
                    "aportes": ultimo_dia(apo), "disponibilidad": ultimo_dia(disp_r), "gen_recurso": ultimo_dia(gen_r),
-                   "seguridad": ultimo_dia(seg_r), "capacidad": ultimo_dia(cap_r)},
+                   "seguridad": ultimo_dia(seg_r), "capacidad": ultimo_dia(cap_r), "ofertas": ultimo_dia(ofe)},
         "precio": [r(v, 1) for v in pb_r["valor"]], "max_h": [r(v, 1) for v in pb_r["max_h"]],
         "escasez": {m: [r(esc_d[m].get(f, np.nan), 1) for f in xr] for m in ESCASEZ},
         "demanda": por_dia(dem, esc=GWH, dec=2), "generacion": por_dia(gen, esc=GWH, dec=2),
@@ -484,6 +494,8 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
         "disp_tec": tabla_dia(dr_r.groupby(["Date", "tec", "codigo"])["valor"].mean().reset_index() if len(dr_r) else dr_r, 1 / 1000, 0),
         "gen_tec": tabla_dia(gr_r, GWH, 2), "seg_total": por_dia(seg_r, esc=GWH, dec=2),
         "plantas": plantas_r,
+        "precio_horario": horas_dia(ph, 1, 1), "gen_horaria": horas_dia(gh, 1 / 1000, 0),
+        "con_ofertas": bool(len(ofe)),
     }
 
     # ---------------- titulares (mismo tono que el informe)

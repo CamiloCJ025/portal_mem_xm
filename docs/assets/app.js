@@ -10,7 +10,7 @@
 
   let D = null;
   const S = { periodo: +(leer("mem-periodo") || 12), unidad: "gwh", agrupa: "tec", vistadem: "mensual", planta: null,
-              ventana: +(leer("mem-ventana") || 45), plantaR: null };
+              ventana: +(leer("mem-ventana") || 45), plantaR: null, dia: null };
   const ESC_COLOR = { PrecEsca: "--rojo", PrecEscaAct: "--ambar", PrecEscaMarg: "--navy", PrecEscaPon: "--verde", PrecEscaSup: "--celeste", PrecEscaInf: "--gris-suave" };
   const TEC_COLOR = { "Hidráulica": "--azul", "Térmica": "--navy", "Solar": "--verde", "Eólica": "--celeste", "Cogeneración": "--gris-suave" };
   const suma = (v) => ultimos(v).reduce((a, b) => a + (b || 0), 0);
@@ -192,6 +192,7 @@
       return;
     }
     const x = ventana(R.x), u = R.ultimo || {}, tec = $("fr-tec").value, q = $("fr-buscar").value.trim().toLowerCase();
+    if (!S.dia || !x.includes(S.dia)) S.dia = ultimaFechaCon(R.precio, x);
     const L = (n, v, c, extra) => Object.assign({ n, v: ventana(v), c, tipo: "linea" }, extra || {});
     const B = (n, v, c, extra) => Object.assign({ n, v: ventana(v), c, tipo: "barra" }, extra || {});
     const fx = (f) => new Date(f + "T12:00").toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" });
@@ -243,14 +244,92 @@
     } else G.vacio($("g-r-planta"), "Elija una planta en la tabla.");
 
     // sistema
-    G.dibujar($("g-r-precio"), { x, fechas: true, cero: false, dec: 1, suf: " $/kWh", series: [
+    const clic = { marca: x.indexOf(S.dia), alElegir: (i) => { S.dia = x[i]; reciente(); $("dia").scrollIntoView({ behavior: "smooth", block: "start" }); } };
+    G.dibujar($("g-r-precio"), { ...clic, x, fechas: true, cero: false, dec: 1, suf: " $/kWh", series: [
       L("Precio de bolsa", R.precio, C.azul, { grosor: 2.2 }), L("Máximo horario", R.max_h, C.claro, { grosor: 1 }),
       ...Object.entries((D.escasez && D.escasez.nombres) || {}).map(([m, n]) => L(n, (R.escasez || {})[m], cv(ESC_COLOR[m] || "--gris-suave"), { dash: true, grosor: 1.3 }))] });
-    G.dibujar($("g-r-demanda"), { x, fechas: true, cero: false, dec: 1, suf: " GWh", series: [
+    G.dibujar($("g-r-demanda"), { ...clic, x, fechas: true, cero: false, dec: 1, suf: " GWh", series: [
       L("Demanda del SIN", R.demanda, C.azul, { grosor: 2.2 }), L("Generación real", R.generacion, C.navy, { grosor: 1.5, dash: true })] });
-    G.dibujar($("g-r-hidro"), { x, fechas: true, dec: 1, suf: "%", dec2: 0, suf2: "%", series: [
+    G.dibujar($("g-r-hidro"), { ...clic, x, fechas: true, dec: 1, suf: "%", dec2: 0, suf2: "%", series: [
       Object.assign(L("Volumen útil de los embalses (%)", R.embalse, C.azul, { grosor: 2 }), { tipo: "area", relleno: C.area, opacidad: 0.9, min: 0 }),
       L("Aportes hídricos (% de la media histórica, eje derecho)", R.aportes_pct, C.navy, { eje: 2, grosor: 1.6 })] });
+    diaDetalle();
+  }
+
+  // ---------------- detalle de un día frente a los 7 días anteriores
+  function ultimaFechaCon(v, x) {
+    const w = ventana(v);
+    for (let i = w.length - 1; i >= 0; i--) if (w[i] !== null && w[i] !== undefined) return x[i];
+    return x[x.length - 1];
+  }
+  const hay = (v) => v !== null && v !== undefined;
+  const ref7 = (v, i) => { const a = (v || []).slice(Math.max(0, i - 7), i).filter(hay); return a.length ? a.reduce((p, q) => p + q, 0) / a.length : null; };
+  const sumaTec = (obj, i) => { const vs = Object.values(obj || {}).map((v) => v[i]).filter(hay); return vs.length ? vs.reduce((a, b) => a + b, 0) : null; };
+  const firmar = (v, dec) => (hay(v) ? (v > 0 ? "+" : v < 0 ? "−" : "") + G.fmt(Math.abs(v), dec) : null);
+
+  function diaDetalle() {
+    const R = D.reciente, C = paleta(), xw = ventana(R.x);
+    const sel = $("dia-fecha"), largo = (f) => new Date(f + "T12:00").toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    sel.innerHTML = [...xw].reverse().map((f) => `<option value="${f}"${f === S.dia ? " selected" : ""}>${largo(f)}</option>`).join("");
+    const i = R.x.indexOf(S.dia);
+    if (i < 0) return;
+    const tec = $("fr-tec").value, q = $("fr-buscar").value.trim().toLowerCase();
+    const p = R.precio[i], pr = ref7(R.precio, i);
+    $("dia-titulo").textContent = `Detalle del ${largo(S.dia)}`;
+
+    // tabla de variables del día frente a la referencia
+    const fila = (n, v, dec, u) => {
+      const d = v ? v[i] : null, r = ref7(v, i);
+      return { n: `${n}${u ? ` (${u})` : ""}`, d, r, dif: hay(d) && hay(r) ? d - r : null, var: hay(d) && hay(r) && r ? ((d - r) / Math.abs(r)) * 100 : null, dec };
+    };
+    const totDisp = R.x.map((_, k) => sumaTec(R.disp_tec, k));
+    const filas = [
+      fila("Precio de bolsa promedio", R.precio, 1, "$/kWh"), fila("Precio de bolsa máximo horario", R.max_h, 1, "$/kWh"),
+      fila("Precio de escasez", (R.escasez || {}).PrecEsca, 1, "$/kWh"),
+      fila("Demanda del SIN", R.demanda, 1, "GWh"), fila("Generación real", R.generacion, 1, "GWh"),
+      fila("Aportes hídricos", R.aportes_pct, 0, "% de la media"), fila("Volumen útil de los embalses", R.embalse, 1, "%"),
+      fila("Disponibilidad real total", totDisp, 0, "MW"),
+      ...Object.entries(R.disp_tec || {}).map(([t, v]) => fila(`Disponibilidad ${t.toLowerCase()}`, v, 0, "MW")),
+      ...Object.entries(R.gen_tec || {}).map(([t, v]) => fila(`Generación ${t.toLowerCase()}`, v, 1, "GWh")),
+      fila("Generación de seguridad", R.seg_total, 2, "GWh"),
+    ].filter((f) => hay(f.d) || hay(f.r));
+    filas.forEach((f, k) => (f.pos = k));
+    const cols = [{ k: "n", t: "Variable" }, { k: "d", t: "Día", num: true, dec: 1 }, { k: "r", t: "7 días antes", num: true, dec: 1 },
+                  { k: "var", t: "Var. (%)", num: true, dec: 1 }];
+    $("t-d-cambios")._orden = { k: "pos", desc: false };
+    G.tabla($("t-d-cambios"), cols, filas, { vacio: "XM no publicó datos para este día." });
+    $("cap-d-cambios").textContent = hay(p) && hay(pr)
+      ? `Precio de bolsa de ${G.fmt(p, 1)} $/kWh, ${firmar(p - pr, 1)} $/kWh (${firmar(((p - pr) / pr) * 100, 1)}%) frente al promedio de los 7 días anteriores`
+      : "Variables del día frente al promedio de los 7 días anteriores";
+
+    // curva horaria
+    const ph = (R.precio_horario || {})[S.dia], gh = (R.gen_horaria || {})[S.dia];
+    const previos = R.x.slice(Math.max(0, i - 7), i).map((f) => (R.precio_horario || {})[f]).filter(Boolean);
+    const promH = previos.length ? Array.from({ length: 24 }, (_, h) => { const v = previos.map((d) => d[h]).filter(hay); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; }) : null;
+    if (ph) {
+      const xs = ph.map((_, h) => String(h + 1));
+      G.dibujar($("g-d-horas"), { x: xs, cero: false, dec: 1, suf: " $/kWh", dec2: 0, suf2: " MW", series: [
+        { n: "Precio de bolsa del día", v: ph, c: C.azul, tipo: "linea", grosor: 2.4 },
+        ...(promH ? [{ n: "Promedio por hora de los 7 días anteriores", v: promH, c: C.navy, tipo: "linea", dash: true, grosor: 1.4 }] : []),
+        ...(gh ? [{ n: "Generación del SIN (MW, eje derecho)", v: gh, c: C.claro, tipo: "linea", eje: 2, grosor: 1.2 }] : [])] });
+      $("cap-d-horas").textContent = "Precio de bolsa por hora del día ($/kWh) y generación horaria del SIN";
+    } else G.vacio($("g-d-horas"), "XM no publicó precios horarios para este día.");
+
+    // plantas con mayor cambio de disponibilidad
+    const pl = (R.plantas || []).filter((y) => (!tec || y.tec === tec) && coincide(y, q));
+    const cambios = pl.map((y) => ({ y, d: y.disp[i], r: ref7(y.disp, i) })).filter((c) => hay(c.d) && hay(c.r) && Math.abs(c.d - c.r) >= 0.5)
+      .map((c) => ({ ...c, dif: c.d - c.r })).sort((a, b) => Math.abs(b.dif) - Math.abs(a.dif)).slice(0, 12);
+    $("cap-d-disp").textContent = `Plantas con mayor cambio de disponibilidad frente a los 7 días anteriores (MW)${tec ? `, ${tec.toLowerCase()}` : ""}`;
+    G.horizontal($("g-d-disp"), cambios.map((c) => ({ nombre: c.y.n, detalle: `${c.y.ag}, ${c.y.tec.toLowerCase()}`, valor: Math.abs(c.dif),
+      color: c.dif < 0 ? C.navy : C.celeste, texto: `${firmar(c.dif, 1)} MW (de ${G.fmt(c.r, 1)} a ${G.fmt(c.d, 1)})` })),
+      { vacio: "Sin cambios de disponibilidad de 0,5 MW o más para la selección." });
+
+    // precios de oferta
+    $("cap-d-ofertas").textContent = `Precios de oferta de despacho del día${tec ? `, ${tec.toLowerCase()}` : ""} ($/kWh); precio de bolsa promedio del día: ${hay(p) ? G.fmt(p, 1) : "sin dato"}`;
+    const ofs = pl.filter((y) => y.ofe && hay(y.ofe[i])).map((y) => ({ c: y.c, n: y.n, ag: y.ag, tec: y.tec, o: y.ofe[i], d: y.disp[i], g: y.gen[i] }));
+    G.tabla($("t-d-ofertas"), [{ k: "n", t: "Planta" }, { k: "tec", t: "Tecnología" }, { k: "o", t: "Oferta ($/kWh)", num: true, dec: 1 },
+      { k: "d", t: "Disp. (MW)", num: true, dec: 1 }, { k: "g", t: "Gen. prom. (MW)", num: true, dec: 1 }],
+      ofs, { orden: { k: "o", desc: true }, vacio: R.con_ofertas ? "Ninguna planta con oferta coincide con los filtros." : "La API de XM no entregó precios de oferta para estos días." });
   }
 
   // ---------------- gráficos
@@ -408,6 +487,14 @@
     ["fs-tec", "fs-buscar"].forEach((id) => $(id).addEventListener("input", () => D && tablaSeguridad()));
     ["fd-tec", "fd-buscar"].forEach((id) => $(id).addEventListener("input", () => D && tablaDisponibilidad()));
     ["fr-tec", "fr-buscar"].forEach((id) => $(id).addEventListener("input", () => D && reciente()));
+    $("dia-fecha").addEventListener("change", (ev) => { S.dia = ev.target.value; if (D) reciente(); });
+    $("dia-ult").addEventListener("click", () => { if (D) { S.dia = ultimaFechaCon(D.reciente.precio, ventana(D.reciente.x)); reciente(); } });
+    $("dia-max").addEventListener("click", () => {
+      if (!D) return;
+      const xw = ventana(D.reciente.x), pw = ventana(D.reciente.precio);
+      let k = -1; pw.forEach((v, j) => { if (hay(v) && (k < 0 || v > pw[k])) k = j; });
+      if (k >= 0) { S.dia = xw[k]; reciente(); }
+    });
     document.querySelectorAll("[data-ventana]").forEach((b) => b.addEventListener("click", () => {
       S.ventana = +b.dataset.ventana; guardar("mem-ventana", S.ventana); marcarPeriodo(); if (D) reciente();
     }));

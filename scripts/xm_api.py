@@ -88,6 +88,17 @@ class XM:
         out.attrs["metrica"] = f"{metrica} ({entidad})"
         return out
 
+    def horas(self, metrica, entidad, ini, fin) -> pd.DataFrame:
+        """-> [Date, codigo, h01..h24] valores horarios tal como los publica XM."""
+        df = self._rango("hourly", metrica, entidad, ini, fin)
+        cols = [c for c in HORAS if c in df] if not df.empty else []
+        if df.empty or not cols:
+            return _vacio("Date", "codigo")
+        h = df[cols].apply(pd.to_numeric, errors="coerce")
+        h.columns = [f"h{i + 1:02d}" for i in range(len(cols))]
+        out = pd.concat([df[["Date"]], pd.Series(df.get("Values_code", "Sistema"), index=df.index, name="codigo"), h], axis=1)
+        return out.sort_values("Date").reset_index(drop=True)
+
     def diaria(self, metrica, entidad, ini, fin, ruta="daily") -> pd.DataFrame:
         """-> [Date, codigo, valor]."""
         df = self._rango(ruta, metrica, entidad, ini, fin)

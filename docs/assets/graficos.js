@@ -183,10 +183,21 @@
     const guia = el("line", { class: "guia", y1: m.t, y2: m.t + ih, visibility: "hidden" }, svg);
     const capa = el("rect", { x: m.l, y: m.t, width: iw, height: ih, fill: "transparent" }, svg);
     const tip = document.getElementById("tooltip");
-    const mostrar = (ev) => {
+    const indice = (ev) => {
       const r = svg.getBoundingClientRect();
       const px = ((ev.clientX - r.left) / r.width) * W;
-      const i = Math.max(0, Math.min(n - 1, hayBarras ? Math.floor((px - m.l) / banda) : Math.round(((px - m.l) / iw) * (n - 1))));
+      return Math.max(0, Math.min(n - 1, hayBarras ? Math.floor((px - m.l) / banda) : Math.round(((px - m.l) / iw) * (n - 1))));
+    };
+    if (o.marca !== undefined && o.marca >= 0 && o.marca < n) {
+      el("line", { class: "marca-dia", x1: x(o.marca), x2: x(o.marca), y1: m.t, y2: m.t + ih }, svg);
+      svg.insertBefore(svg.lastChild, guia);
+    }
+    if (o.alElegir) {
+      capa.style.cursor = "pointer";
+      capa.addEventListener("click", (ev) => { tip.hidden = true; o.alElegir(indice(ev)); });
+    }
+    const mostrar = (ev) => {
+      const i = indice(ev);
       guia.setAttribute("x1", x(i)); guia.setAttribute("x2", x(i)); guia.setAttribute("visibility", "visible");
       const etiqueta = o.fechas ? new Date(o.x[i] + "T12:00").toLocaleDateString("es-CO", { day: "numeric", month: "short", year: "numeric" }) : o.x[i];
       tip.innerHTML = `<b>${etiqueta}</b><br>` + vis.map((s) =>
