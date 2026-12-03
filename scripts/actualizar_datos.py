@@ -7,7 +7,7 @@ Lo ejecuta cada día GitHub Actions (.github/workflows/actualizar.yml); el porta
 
 Indicadores con las mismas definiciones del informe mensual del MEM:
 - precio de bolsa: promedio aritmético de los precios horarios (PrecBolsNaci);
-- embalse: volumen útil al último día publicado; semáforo = condición del Estatuto de Riesgo (SIMEM ebc2d1);
+- embalse: volumen útil al último día publicado; resultado de la evaluación del Estatuto de desabastecimiento (SIMEM ebc2d1);
 - cobertura de la demanda: 100% − compras en bolsa de comercializadores / demanda comercial;
 - HHI y CR3 de la generación por grupo empresarial (prefijo de 3 letras del código SIC).
 """
@@ -46,7 +46,7 @@ NOMBRES_CORTOS = {
 TECNOLOGIAS = {"HIDRAULICA": "Hidráulica", "TERMICA": "Térmica", "SOLAR": "Solar", "EOLICA": "Eólica", "COGENERADOR": "Cogeneración"}
 COMBUSTIBLES = {"GAS": "Gas", "CARBON": "Carbón", "ACPM": "Líquidos", "COMBUSTOLEO": "Líquidos", "JET-A1": "Líquidos",
                 "GLP": "Gas", "BAGAZO": "Biomasa", "BIOMASA": "Biomasa", "BIOGAS": "Biomasa"}
-FUENTES_ORDEN = ["Hidráulica", "Carbón", "Gas", "Líquidos", "Biomasa", "Solar", "Eólica", "Cogeneración"]
+FUENTES_ORDEN = ["Hidráulica", "Carbón", "Gas", "Líquidos", "Biomasa", "Térmica sin clasificar", "Solar", "Eólica", "Cogeneración", "Sin clasificar"]
 # Embalse -> central que lo usa; el agente sale de ListadoRecursos (validado por Regulación, 2026-09-30)
 EMBALSE_CENTRAL = {
     "AGREGADO BOGOTA": "PAGUA", "CHUZA": "PAGUA", "MUNA": "PAGUA", "BETANIA": "BETANIA", "EL QUIMBO": "EL QUIMBO",
@@ -105,6 +105,28 @@ def serie(s: pd.Series, idx, dec=2):
 
 
 CONTROL = {"mes_fin": None, "incompletos": set()}   # meses cerrados con días faltantes en la publicación de XM
+
+
+def meses_completos(df: pd.DataFrame) -> set:
+    """Meses con todos sus días presentes en la respuesta de XM."""
+    if df.empty:
+        return set()
+    n = df.groupby(df["Date"].dt.to_period("M"))["Date"].nunique()
+    return {m for m, k in n.items() if k == m.days_in_month}
+
+
+def solo_completos(df: pd.DataFrame, nombre: str) -> pd.DataFrame:
+    """Filas de los meses completos; registra los meses cerrados incompletos."""
+    if df.empty:
+        return df
+    ok = meses_completos(df)
+    meses_df = df["Date"].dt.to_period("M")
+    if CONTROL["mes_fin"] is not None:
+        n = df.groupby(meses_df)["Date"].nunique()
+        for m, k in n.items():
+            if m not in ok and m <= CONTROL["mes_fin"]:
+                CONTROL["incompletos"].add((nombre, str(m), int(k), m.days_in_month))
+    return df[meses_df.isin(ok)]
 
 
 def mensual(df: pd.DataFrame, col="valor", how="sum", escala=1.0, completo=False) -> pd.Series:
@@ -213,16 +235,18 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
     rsa = xm.horaria("RestSinAliv", "Sistema", ext, fin)
     dreal = {k: xm.horaria(m, "Sistema", ext, fin) for k, m in (("total", "DemaReal"), ("reg", "DemaRealReg"), ("noreg", "DemaRealNoReg"))}
     gidea_s = xm.horaria("GeneIdea", "Sistema", ext, fin)
+    ccreg = xm.horaria("CompContEnerReg", "Sistema", ext, fin)
+    ccnoreg = xm.horaria("CompContEnerNoReg", "Sistema", ext, fin)
 
     log.info("Listados, agentes y recursos…")
     agentes, recursos = xm.listado("ListadoAgentes"), xm.listado("ListadoRecursos")
     nombres, grupos = nombres_agentes(agentes)
     actividad = agentes.drop_duplicates("Code").assign(Code=lambda d: d["Code"].str.upper()).set_index("Code")["Activity"].str.upper()
     rec = recursos.drop_duplicates("Code")[["Code", "Name", "Type", "CompanyCode", "EnerSource", "State"]].copy()
-    rec["tec"] = rec["Type"].str.upper().map(TECNOLOGIAS).fillna("Cogeneración")
+    rec["tec"] = rec["Type"].str.upper().map(TECNOLOGIAS).fillna("Sin clasificar")
     rec["comb"] = rec["EnerSource"].str.upper().map(COMBUSTIBLES).fillna("Otro")
     rec["fuente"] = np.where(rec["tec"] != "Térmica", rec["tec"],
-                             np.where(rec["comb"].isin(["Carbón", "Gas", "Líquidos", "Biomasa"]), rec["comb"], "Líquidos"))
+                             np.where(rec["comb"].isin(["Carbón", "Gas", "Líquidos", "Biomasa"]), rec["comb"], "Térmica sin clasificar"))
     rec["CompanyCode"] = rec["CompanyCode"].fillna("").str.upper()
 
     tx = {}
@@ -231,7 +255,7 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
         tx[k] = t.assign(codigo=t["codigo"].astype(str).str.upper(), gwh=t["valor"] * GWH)
     log.info("Generación por recurso…")
     gr = xm.horaria("Gene", "Recurso", ini, fin).merge(rec, left_on="codigo", right_on="Code", how="left")
-    gr = gr.assign(gwh=gr["valor"] * GWH, agente=gr["CompanyCode"].fillna(""), fuente=gr["fuente"].fillna("Cogeneración"))
+    gr = gr.assign(gwh=gr["valor"] * GWH, agente=gr["CompanyCode"].fillna(""), fuente=gr["fuente"].fillna("Sin clasificar"), tec=gr["tec"].fillna("Sin clasificar"))
     gi = xm.horaria("GeneIdea", "Recurso", ini, fin).merge(rec[["Code", "CompanyCode"]], left_on="codigo", right_on="Code", how="left")
     gi = gi.assign(gwh=gi["valor"] * GWH, agente=gi["CompanyCode"].fillna(""))
     log.info("Generación de seguridad, disponibilidad y capacidad por recurso…")
@@ -245,6 +269,7 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
     seg_r = xm.horaria("GeneSeguridad", "Recurso", d_ini, corte_d)         # kWh del día
     cap_r = xm.diaria("CapEfecNeta", "Recurso", corte_d - timedelta(days=6), corte_d)
     ph = xm.horas("PrecBolsNaci", "Sistema", d_ini, corte_d)               # $/kWh por hora
+    mo = xm.horas("MaxPrecOferNal", "Sistema", d_ini, corte_d)             # máximo precio de oferta nacional por hora
     gh = xm.horas("Gene", "Sistema", d_ini, corte_d)                       # kWh por hora
     ofe = xm.diaria("PrecOferDesp", "Recurso", d_ini, corte_d)             # $/kWh, precio de oferta de despacho
     if ofe.empty:
@@ -259,7 +284,7 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
 
     # ---------------- series mensuales
     idx12, idx24 = list(meses), list(meses24)
-    aa = lambda s: [r(s.get(p - 12, np.nan)) for p in idx12]
+    aa = lambda s, dec=0: [r(s.get(p - 12, np.nan), dec) for p in idx12]
     P = mensual(pb, how="mean", completo=True)
     ESC = mensual(esc, how="mean", completo=True)
     REG, NOREG = mensual(reg, how="mean", completo=True), mensual(noreg, how="mean", completo=True)
@@ -267,28 +292,32 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
     DCOM, CBS, VCS = (mensual(x, escala=GWH, completo=True) for x in (dcom, cbs, vcs))
     CBC = mensual(cbc, escala=MILMILL, completo=True)
     APO, MED = mensual(apo, escala=GWH, completo=True), mensual(med, escala=GWH, completo=True)
-    CAR = {k: mensual(v, escala=MILMILL) for k, v in cargos.items()}
+    CAR = {k: mensual(v, escala=MILMILL, completo=True) for k, v in cargos.items()}
     cb_com = tx["cb"][tx["cb"]["codigo"].map(actividad).fillna("").str.startswith("COMERCIALIZ")]
-    EXP = mensual(cb_com, "gwh") / DCOM * 100
+    cb_com.attrs["metrica"] = "CompBolsNaciEner (comercializadores)"
+    EXP = mensual(cb_com, "gwh", completo=True) / DCOM * 100
+    CCR, CCN = mensual(ccreg, escala=GWH, completo=True), mensual(ccnoreg, escala=GWH, completo=True)
     COB = 100 - EXP
 
     def vm(s, p=mf):        # valor del mes y variaciones m/m, a/a
         return s.get(p, np.nan), var_pct(s.get(p, np.nan), s.get(p - 1, np.nan)), var_pct(s.get(p, np.nan), s.get(p - 12, np.nan))
 
     def v12(s):             # total 12 meses y variación contra los 12 anteriores
-        a, b = s.reindex(idx12).sum(min_count=1), s.reindex([p - 12 for p in idx12]).sum(min_count=1)
+        a, b = s.reindex(idx12).sum(min_count=12), s.reindex([p - 12 for p in idx12]).sum(min_count=12)   # sin dato si falta un mes
         return a, var_pct(a, b)
 
     # ---------------- precio
     p_mes, p_mm, p_aa = vm(P)
-    p12 = pb[(pb["Date"] >= pd.Timestamp(ini)) & (pb["Date"] <= pd.Timestamp(fin))]["valor"].mean()
+    p12 = pb[(pb["Date"] >= pd.Timestamp(ini)) & (pb["Date"] <= pd.Timestamp(fin))]["valor"].mean() if P.reindex(idx12).notna().all() else np.nan
     p12_ant = pb[(pb["Date"] >= pd.Timestamp(ext)) & (pb["Date"] < pd.Timestamp(ini))]["valor"].mean()
     pm = pb[pb["Date"].dt.to_period("M") == mf]
     max_h = pm["max_h"].max() if len(pm) else np.nan
+    pm0 = pb[pb["Date"].dt.to_period("M") == mf - 1]
+    max_h_ant = pm0["max_h"].max() if len(pm0) else np.nan
     ratio = p_mes / ESC.get(mf, np.nan) * 100
 
-    d13 = pd.Timestamp(corte_d) - pd.DateOffset(months=13)
-    pdia = pb[pb["Date"] > d13].merge(esc[["Date", "valor"]].rename(columns={"valor": "esc"}), on="Date", how="left")
+    d13 = (pd.Period(corte_d, "M") - 12).start_time          # desde el primer día del mes, 13 meses calendario
+    pdia = pb[pb["Date"] >= d13].merge(esc[["Date", "valor"]].rename(columns={"valor": "esc"}), on="Date", how="left")
 
     # ---------------- embalses y estatuto
     vol = vol.assign(pct=vol["valor"] * 100)
@@ -296,13 +325,13 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
     e_pct, e_fecha = (float(e_ult["pct"]), e_ult["Date"]) if e_ult is not None else (np.nan, pd.Timestamp(corte_d))
     vs = vol.set_index("Date")["pct"]
     e_aa = vs.get(e_fecha - pd.DateOffset(years=1), np.nan)
-    edia = vol[vol["Date"] > d13]
-    edia_aa = [r(vs.get(d - pd.DateOffset(years=1), np.nan)) for d in edia["Date"]]
-    condicion = None
+    edia = vol[vol["Date"] >= d13]
+    edia_aa = [r(vs.get(d - pd.DateOffset(years=1), np.nan), 1) for d in edia["Date"]]
+    condicion, cond_fecha = None, None
     if not est.empty and "ResultadoEvaluacionEstatuto" in est:
         e2 = est.assign(F=pd.to_datetime(est["Fecha"]), FP=pd.to_datetime(est["FechaPublicacion"])).sort_values(["F", "FP"])
         condicion = str(e2.iloc[-1]["ResultadoEvaluacionEstatuto"])
-    sem = {"NORMAL": "verde", "VIGILANCIA": "ambar"}.get((condicion or "").upper(), "rojo" if condicion else "gris")
+        cond_fecha = fecha(e2.iloc[-1]["F"])
 
     ea = emb_ag[emb_ag["Date"] == emb_ag["Date"].max()].copy() if len(emb_ag) else emb_ag
     if len(ea):
@@ -319,7 +348,8 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
     # estacionalidad (mes calendario)
     y0 = mf.year
     def estac(df, col, how):
-        d = df.assign(y=df["Date"].dt.year, m=df["Date"].dt.month)
+        d = df[df["Date"].dt.to_period("M").isin(meses_completos(df))]
+        d = d.assign(y=d["Date"].dt.year, m=d["Date"].dt.month)
         t = (d.groupby(["y", "m"])[col].mean() if how == "mean" else d.sort_values("Date").groupby(["y", "m"])[col].last()).unstack(0)
         h = t[[c for c in t.columns if y0 - ANIOS_HISTORIA <= c < y0]]
         return {"x": MESES, "actual": serie(t.get(y0, pd.Series(dtype=float)), range(1, 13), 1),
@@ -331,12 +361,15 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
 
     # ---------------- aportes
     a_mes = APO.get(mf, np.nan) / MED.get(mf, np.nan) * 100
-    a12 = APO.reindex(idx12).sum() / MED.reindex(idx12).sum() * 100
-    deficit = int(((APO.reindex(idx12) / MED.reindex(idx12)) < 0.9).sum())
+    am, mm = APO.reindex(idx12), MED.reindex(idx12)
+    ok_a = am.notna() & mm.notna()
+    a12 = am.sum() / mm.sum() * 100 if ok_a.all() else np.nan
+    bajo_media, n_apo = int(((am / mm) < 1)[ok_a].sum()), int(ok_a.sum())
 
     # ---------------- generación
-    g12 = gr[gr["Date"].dt.to_period("M").isin(meses)]
-    gf = g12.assign(mes=g12["Date"].dt.to_period("M")).groupby(["mes", "fuente"])["gwh"].sum().unstack(fill_value=0)
+    gr.attrs["metrica"] = "Gene (Recurso)"
+    g12 = solo_completos(gr[gr["Date"].dt.to_period("M").isin(meses)], "Gene (Recurso)")
+    gf = g12.assign(mes=g12["Date"].dt.to_period("M")).groupby(["mes", "fuente"])["gwh"].sum().unstack(fill_value=0).reindex(idx12)
     fuentes = [f for f in FUENTES_ORDEN if f in gf.columns]
     part = (gf.sum() / gf.sum().sum() * 100)
     termica = sum(part.get(f, 0) for f in ("Carbón", "Gas", "Líquidos", "Biomasa"))
@@ -352,19 +385,23 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
     d_tot, d_var = v12(DEM)
     cb_tot, cb_var = v12(CBS)
     vc_tot, _ = v12(VCS)
-    cob12 = 100 - cb_com["gwh"].sum() / DCOM.reindex(idx12).sum() * 100
+    cob12 = 100 - EXP.reindex(idx12).mul(DCOM.reindex(idx12)).sum(min_count=12) / DCOM.reindex(idx12).sum(min_count=12)
     cbm, _, cb_aa = vm(CBS)
-    rk_cb, rk_vb, rk_vc = (ranking(tx[k], nombres) for k in ("cb", "vb", "vc"))
+    TXN = {"cb": "CompBolsNaciEner (Agente)", "vb": "VentBolsNaciEner (Agente)", "vc": "VentContEner (Agente)", "cc": "CompContEner (Agente)"}
+    txc = {k: solo_completos(v, TXN[k]) for k, v in tx.items()}
+    rk_cb, rk_vb, rk_vc = (ranking(txc[k], nombres) for k in ("cb", "vb", "vc"))
 
     # ---------------- explorador de agentes: series mensuales por código SIC (el portal filtra y ordena)
     def por_agente(df, col_ag):
         d = df[df[col_ag].astype(str) != ""]
         d = d.assign(mes=d["Date"].dt.to_period("M"), ag=d[col_ag].astype(str).str.upper())
         return d[d["mes"].isin(meses)].groupby(["ag", "mes"])["gwh"].sum().unstack().reindex(columns=idx12)
-    mat = {"gen": por_agente(g12, "agente"), "cb": por_agente(tx["cb"], "codigo"), "vb": por_agente(tx["vb"], "codigo"),
-           "vc": por_agente(tx["vc"], "codigo")}
+    mat = {"gen": por_agente(g12, "agente"), "cb": por_agente(txc["cb"], "codigo"), "vb": por_agente(txc["vb"], "codigo"),
+           "vc": por_agente(txc["vc"], "codigo")}
     codigos = sorted(set().union(*[set(m.index) for m in mat.values()]))
     act = {"GENERA": "Generación", "COMERCIALIZ": "Comercialización", "DISTRIB": "Distribución", "TRANSMI": "Transmisión"}
+    for k in mat:      # meses sin dato completo en el sistema quedan vacíos para todos los agentes
+        mat[k] = mat[k].reindex(columns=idx12)
     agentes_x = []
     for c in codigos:
         fila = {"c": c, "n": nombres.get(c, c), "g": grupos.get(c[:3], c[:3]),
@@ -372,7 +409,7 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
         for k, m in mat.items():
             v = m.loc[c].tolist() if c in m.index else [None] * 12
             if any(x and x > 0 for x in v if x == x):
-                fila[k] = [r(x, 1) if x == x else 0 for x in v]
+                fila[k] = [r(x, 1) for x in v]      # None = mes sin dato completo
         if len(fila) > 4:
             agentes_x.append(fila)
 
@@ -383,56 +420,66 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
         f["FP"], f["FE"] = pd.to_datetime(f["FechaPublicacion"]), pd.to_datetime(f["FechaProyectada"])
         f = f[f["FP"] == f["FP"].max()].drop_duplicates("FE").sort_values("FE")
         f = f[f["FE"].dt.to_period("M") > mf]
+        f12 = f[f["FE"].dt.to_period("M").between(mf + 1, mf + 12)]
         fwd = {"x": [mes_c(p) for p in f["FE"].dt.to_period("M")], "ppp": [r(v) for v in pd.to_numeric(f["PPP"])],
                "p5": [r(v) for v in pd.to_numeric(f["Percentil5"])], "p95": [r(v) for v in pd.to_numeric(f["Percentil95"])],
                "publicacion": fecha(f["FP"].max()) if len(f) else None}
-    fwd12 = float(np.nanmean([v for v in fwd["ppp"][:12] if v is not None])) if fwd["ppp"] else np.nan
+    fwd12, fwd_rango = np.nan, None
+    if fwd["ppp"] and len(f12) == 12:
+        fwd12 = float(pd.to_numeric(f12["PPP"]).mean())
+        fwd_rango = f"{mes_c(mf + 1)} a {mes_c(mf + 12)}"
 
     # ---------------- UPME
     U = {e: (u.set_index(u["Date"].dt.to_period("M"))["valor"] * GWH) if len(u) else pd.Series(dtype=float) for e, u in upme.items()}
-    idx_u = pd.period_range(mf - 11, mf + MESES_FORWARD, freq="M")
+    u_fin = max([u.index.max() for u in U.values() if len(u)] or [mf])
+    idx_u = pd.period_range(mf - 11, min(mf + MESES_FORWARD, u_fin), freq="M")
     u_med = U["Medio"].get(mf, np.nan)
     dev_upme = var_pct(DEM.get(mf, np.nan), u_med)
 
     # ---------------- precios de escasez (todas las métricas publicadas)
     esc_d = {m: (df.assign(f=df["Date"].dt.strftime("%Y-%m-%d")).groupby("f")["valor"].mean() if len(df) else pd.Series(dtype=float))
              for m, df in esc_todos.items()}
-    esc_m = {m: mensual(df, how="mean") for m, df in esc_todos.items()}
+    esc_m = {m: mensual(df, how="mean", completo=True) for m, df in esc_todos.items()}
 
     # ---------------- restricciones por kWh de demanda comercial (RestAliv y RestSinAliv ÷ DemaCome)
-    RSA = mensual(rsa, escala=MILMILL)
+    RSA = mensual(rsa, escala=MILMILL, completo=True)
     por_kwh = lambda S, p: S.get(p, np.nan) * 1000 / DCOM.get(p, np.nan)     # miles de millones COP / GWh -> $/kWh
 
     # ---------------- demanda real
     DR = {k: mensual(v, escala=GWH, completo=True) for k, v in dreal.items()}
-    dr_dia = dreal["total"][dreal["total"]["Date"] > d13]
+    DR["otros"] = DR["total"] - DR["reg"].reindex(DR["total"].index) - DR["noreg"].reindex(DR["total"].index)
+    dr_dia = dreal["total"][dreal["total"]["Date"] >= d13]
 
     # ---------------- generación real, ideal y de seguridad
     GID = mensual(gidea_s, escala=GWH, completo=True)
     gs2 = gseg.merge(rec[["Code", "Name", "CompanyCode", "tec", "fuente"]], left_on="codigo", right_on="Code", how="left")
     gs2 = gs2.assign(gwh=gs2["valor"] * GWH, mes=gs2["Date"].dt.to_period("M"))
-    GSEG = gs2.groupby("mes")["gwh"].sum()
+    gs2.attrs["metrica"] = "GeneSeguridad (Recurso)"
+    GSEG = mensual(gs2, "gwh", completo=True)
+    gs2 = gs2[gs2["mes"].isin(meses_completos(gs2))]
     seg_pl = gs2[gs2["mes"].isin(meses)].groupby(["codigo", "mes"])["gwh"].sum().unstack().reindex(columns=idx12)
     info = rec.set_index("Code")
     plantas_seg = [{"c": c, "n": str(info["Name"].get(c, c)), "ag": nombres.get(str(info["CompanyCode"].get(c, "")), str(info["CompanyCode"].get(c, ""))),
-                    "tec": str(info["tec"].get(c, "Sin clasificar")), "gwh": [r(v, 2) if v == v else 0 for v in seg_pl.loc[c]]}
+                    "tec": str(info["tec"].get(c, "Sin clasificar")), "gwh": [r(v, 2) for v in seg_pl.loc[c]]}
                    for c in seg_pl.index if np.nansum(seg_pl.loc[c].values) > 0]
 
     # ---------------- generación real por tecnología
-    gtec = g12.assign(mes=g12["Date"].dt.to_period("M")).groupby(["mes", "tec"])["gwh"].sum().unstack(fill_value=0)
+    gtec = g12.assign(mes=g12["Date"].dt.to_period("M")).groupby(["mes", "tec"])["gwh"].sum().unstack(fill_value=0).reindex(idx12)
     TEC_ORDEN = ["Hidráulica", "Térmica", "Solar", "Eólica", "Cogeneración"]
     tecs = [t for t in TEC_ORDEN if t in gtec.columns] + [t for t in gtec.columns if t not in TEC_ORDEN]
     tec_mes = (gtec.loc[mf] / gtec.loc[mf].sum() * 100) if mf in gtec.index else pd.Series(dtype=float)
     gi_t = gi.merge(rec[["Code", "tec"]], left_on="codigo", right_on="Code", how="left", suffixes=("", "_r"))
     gi_t = gi_t.assign(mes=gi_t["Date"].dt.to_period("M"), tec=gi_t["tec"].fillna("Sin clasificar"))
-    gitec = gi_t[gi_t["mes"].isin(meses)].groupby(["mes", "tec"])["gwh"].sum().unstack(fill_value=0)
+    gi_t = solo_completos(gi_t[gi_t["mes"].isin(meses)], "GeneIdea (Recurso)")
+    gitec = gi_t.groupby(["mes", "tec"])["gwh"].sum().unstack(fill_value=0).reindex(idx12)
 
     # ---------------- disponibilidad real (MW promedio) y capacidad efectiva neta
     dd = disp.merge(rec[["Code", "Name", "CompanyCode", "tec", "fuente"]], left_on="codigo", right_on="Code", how="left")
     dd = dd.assign(mes=dd["Date"].dt.to_period("M"), tec=dd["tec"].fillna("Sin clasificar"))
     disp_pl = dd.groupby(["codigo", "mes"])["valor"].mean().unstack().reindex(columns=idx12) / 1000
-    disp_tec = (dd.groupby(["Date", "tec"])["valor"].sum().reset_index().assign(mes=lambda d: d["Date"].dt.to_period("M"))
-                .groupby(["mes", "tec"])["valor"].mean().unstack() / 1000)
+    disp_pl = disp_pl.where(pd.DataFrame({m: [m in meses_completos(disp)] * len(disp_pl) for m in idx12}, index=disp_pl.index))
+    tec_pl = info["tec"].reindex(disp_pl.index).fillna("Sin clasificar")
+    disp_tec = disp_pl.groupby(tec_pl).sum(min_count=1).T          # suma de los promedios mensuales de cada planta (MW)
     cap_ult = cap.sort_values("Date").drop_duplicates("codigo", keep="last").set_index("codigo")["valor"] / 1000 if len(cap) else pd.Series(dtype=float)
     cap_fecha = fecha(cap["Date"].max()) if len(cap) else None
     gen_pl = g12.assign(mes=g12["Date"].dt.to_period("M")).groupby(["codigo", "mes"])["gwh"].sum().unstack().reindex(columns=idx12)
@@ -447,6 +494,8 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
                              "cap": r(cap_ult.get(c, np.nan), 1), "disp": [r(x, 1) for x in v],
                              "gen": [r(x, 1) for x in gen_pl.loc[c]] if c in gen_pl.index else [None] * 12})
     disp_tot_mes = disp_tec.loc[mf].sum() if mf in disp_tec.index else np.nan
+    rep = disp_pl[mf].notna() if mf in disp_pl.columns else pd.Series(dtype=bool)
+    n_rep, cap_rep = int(rep.sum()), cap_ult.reindex(disp_pl.index[rep]).sum() if len(rep) else np.nan
 
     # ---------------- últimos días (series diarias tal como las publica XM; sin completar días faltantes)
     dias_r = pd.date_range(pd.Timestamp(d_ini), pd.Timestamp(corte_d), freq="D")
@@ -494,7 +543,7 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
         "disp_tec": tabla_dia(dr_r.groupby(["Date", "tec", "codigo"])["valor"].mean().reset_index() if len(dr_r) else dr_r, 1 / 1000, 0),
         "gen_tec": tabla_dia(gr_r, GWH, 2), "seg_total": por_dia(seg_r, esc=GWH, dec=2),
         "plantas": plantas_r,
-        "precio_horario": horas_dia(ph, 1, 1), "gen_horaria": horas_dia(gh, 1 / 1000, 0),
+        "precio_horario": horas_dia(ph, 1, 1), "gen_horaria": horas_dia(gh, 1 / 1000, 0), "max_oferta_horaria": horas_dia(mo, 1, 1),
         "con_ofertas": bool(len(ofe)),
     }
 
@@ -505,26 +554,31 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
     rest_mes = CAR["rest"].get(mf, np.nan)
     rest_unit = rest_mes * 1000 / DCOM.get(mf, np.nan)
     tit = {
-        "tablero": f"Bolsa en {fnum(p_mes)} $/kWh ({fnum(ratio)}% del precio de escasez), embalses en {fnum(e_pct, 1)}% y "
-                   f"demanda {signo(vm(DEM)[2])} frente al año anterior en {mtxt}",
+        "tablero": f"Bolsa en {fnum(p_mes)} $/kWh en {mtxt} ({fnum(ratio)}% del precio de escasez) y demanda del SIN {signo(vm(DEM)[2])} "
+                   f"frente al año anterior; embalses en {fnum(e_pct, 1)}% al {fecha(e_fecha)}",
         "precio": f"El precio de bolsa promedió {fnum(p_mes, 1)} $/kWh en {mtxt}, {signo(p_aa)} frente al mismo mes de "
                   f"{mf.year - 1}; el máximo horario llegó a {fnum(max_h)} $/kWh",
         "estacionalidad": (f"En {mtxt} el precio estuvo {fnum(abs(var_pct(p_mes, hist_p)))}% "
-                           f"{'por encima' if p_mes >= (hist_p or 0) else 'por debajo'} del promedio histórico del mes"
+                           f"{'por encima' if p_mes >= (hist_p or 0) else 'por debajo'} del promedio de {MESES_L[mf.month - 1]} de "
+                           f"{mf.year - ANIOS_HISTORIA} a {mf.year - 1}"
                            if hist_p else "Sin historia suficiente para comparar el mes"),
         "contratos_mercado": (f"Contratos regulados a {fnum(REG.get(mf, np.nan), 1)} $/kWh en {mtxt}, "
                               f"{fnum(abs(p_mes - REG.get(mf, np.nan)))} $/kWh {'por debajo' if p_mes >= REG.get(mf, np.nan) else 'por encima'} de bolsa"
-                              + (f"; el mercado a futuro negocia {fnum(fwd12)} $/kWh para los próximos 12 meses" if not math.isnan(fwd12) else "")),
+                              + (f"; en la última publicación de SIMEM, el precio promedio ponderado de contratos mensuales de {fwd_rango} "
+                                 f"promedia {fnum(fwd12)} $/kWh" if not math.isnan(fwd12) else "")),
         "demanda": f"La demanda del SIN sumó {fnum(DEM.get(mf, np.nan))} GWh en {mtxt}, {signo(vm(DEM)[2])} frente al año anterior",
-        "restricciones": f"Restricciones por ${fnum(rest_mes, 1)} mil millones en {mtxt}, {fnum(rest_unit, 1)} $/kWh de demanda comercial",
+        "restricciones": f"Restricciones aliviadas por ${fnum(rest_mes, 1)} mil millones en {mtxt}, {fnum(rest_unit, 1)} $/kWh de demanda comercial",
         "embalses": f"Embalses en {fnum(e_pct, 1)}% al {fecha(e_fecha)}, {signo(e_pct - e_aa, 1, 'pp')} frente a un año atrás",
-        "aportes": f"Aportes al {fnum(a_mes)}% de la media histórica en {mtxt}; {deficit} de los últimos 12 meses estuvieron por debajo del 90%",
+        "aportes": f"Aportes al {fnum(a_mes)}% de la media histórica en {mtxt}; {bajo_media} de los últimos {n_apo} meses con dato estuvieron por debajo de la media",
         "generacion": f"El SIN generó {fnum(g_tot / 1000, 1)} TWh en 12 meses, {signo(g_var)} anual: térmica {fnum(termica)}%, "
                       f"solar y eólica {fnum(fncer, 1)}%",
         "generadores": f"Los 3 mayores grupos empresariales concentran {fnum(cr3)}% de la generación (HHI {fnum(hhi)}); "
                        f"{top_grupos[0]['grupo']} lidera con {fnum(top_grupos[0]['part'], 1)}%" if top_grupos else "Sin datos de generación por agente",
         "bolsa": f"Compras en bolsa por {fnum(cbm)} GWh (${fnum(CBC.get(mf, np.nan))} mil millones) en {mtxt}, {signo(cb_aa)} anual",
-        "contratos": f"La demanda comercial quedó cubierta en {fnum(COB.get(mf, np.nan), 1)}% con contratos en {mtxt}",
+        "contratos": (f"En {mtxt}, las compras en bolsa de los comercializadores equivalen al {fnum(EXP.get(mf, np.nan), 1)}% de la demanda comercial; "
+                      f"cobertura: {fnum(COB.get(mf, np.nan), 1)}%"),
+        "upme": (f"La demanda del SIN de {mtxt} quedó {fnum(abs(dev_upme), 1)}% {'por debajo' if dev_upme < 0 else 'por encima'} del escenario medio de la UPME"
+                 if not math.isnan(dev_upme) else "Sin proyección de la UPME para el mes"),
     }
 
     seg_mes, gen_mes = GSEG.get(mf, np.nan), GEN.get(mf, np.nan)
@@ -532,15 +586,16 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
     tit.update({
         "escasez": (f"En {mtxt} el precio de bolsa promedió {fnum(p_mes, 1)} $/kWh; el precio de escasez fue {fnum(esc_m['PrecEsca'].get(mf, np.nan), 1)}, "
                     f"el de activación {fnum(esc_m['PrecEscaAct'].get(mf, np.nan), 1)} y el ponderado {fnum(esc_m['PrecEscaPon'].get(mf, np.nan), 1)} $/kWh"),
-        "rest_tarifa": (f"En {mtxt} las restricciones aliviadas equivalen a {fnum(por_kwh(CAR['rest'], mf), 1)} $/kWh de demanda comercial "
-                        f"(sin alivios, {fnum(por_kwh(RSA, mf), 1)} $/kWh), frente a un precio de bolsa de {fnum(p_mes, 1)} $/kWh"),
+        "rest_tarifa": (f"En {mtxt} las restricciones aliviadas (RestAliv) equivalen a {fnum(por_kwh(CAR['rest'], mf), 1)} $/kWh de demanda comercial; "
+                        f"el precio de bolsa promedió {fnum(p_mes, 1)} $/kWh"),
         "demanda_real": (f"La demanda real del sistema fue {fnum(dr_mes)} GWh en {mtxt}, {signo(var_pct(dr_mes, DR['total'].get(mf - 12, np.nan)))} anual; "
-                         f"{fnum(DR['reg'].get(mf, np.nan) / dr_mes * 100)}% regulada y {fnum(DR['noreg'].get(mf, np.nan) / dr_mes * 100)}% no regulada"),
-        "seguridad": (f"En {mtxt} la generación real del sistema fue {fnum(gen_mes)} GWh y la ideal {fnum(GID.get(mf, np.nan))} GWh; "
-                      f"la generación de seguridad sumó {fnum(seg_mes)} GWh, {fnum(seg_mes / gen_mes * 100, 1)}% de la generación real"),
+                         f"{fnum(DR['reg'].get(mf, np.nan) / dr_mes * 100, 1)}% regulada, {fnum(DR['noreg'].get(mf, np.nan) / dr_mes * 100, 1)}% no regulada "
+                         f"y {fnum(DR['otros'].get(mf, np.nan) / dr_mes * 100, 1)}% que XM no desagrega en esas dos métricas"),
+        "seguridad": (f"En {mtxt} la generación de seguridad sumó {fnum(seg_mes)} GWh, {fnum(seg_mes / gen_mes * 100, 1)}% de la generación real "
+                      f"del sistema ({fnum(gen_mes)} GWh)"),
         "tecnologia": f"Generación real de {mtxt} por tecnología: " + ", ".join(f"{t.lower()} {fnum(v, 1)}%" for t, v in tec_mes.sort_values(ascending=False).items() if v >= 0.05),
-        "disponibilidad": (f"Disponibilidad real promedio de {fnum(disp_tot_mes)} MW en {mtxt}, con {len(plantas_disp)} plantas que reportan disponibilidad"
-                           + (f"; capacidad efectiva neta al {cap_fecha}: {fnum(cap_ult.sum())} MW" if cap_fecha else "")),
+        "disponibilidad": (f"Disponibilidad real promedio de {fnum(disp_tot_mes)} MW en {mtxt}, sumada sobre las {n_rep} plantas con DispoReal ese mes"
+                           + (f"; la capacidad efectiva neta de esas plantas al {cap_fecha} es {fnum(cap_rep)} MW" if cap_fecha else "")),
     })
 
     kpis = [
@@ -550,17 +605,17 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
          "variacion": f"{signo(var_pct(p12, p12_ant))} frente al año anterior", "nota": f"Máximo horario de {mtxt}: {fnum(max_h)} $/kWh"},
         {"seccion": "hidrologia", "rotulo": f"Embalses del SIN al {pd.Timestamp(e_fecha).day} de {MESES_L[pd.Timestamp(e_fecha).month - 1]}",
          "valor": fnum(e_pct, 1), "unidad": "%", "variacion": f"{signo(e_pct - e_aa, 1, 'pp')} frente a un año atrás",
-         "nota": f"Estatuto de riesgo: {condicion}" if condicion else "Estatuto de riesgo: sin dato", "semaforo": sem},
+         "nota": f"Estatuto de desabastecimiento ({cond_fecha}): {condicion}" if condicion else "Estatuto de desabastecimiento: sin dato"},
         {"seccion": "hidrologia", "rotulo": f"Aportes hídricos {mtxt}", "valor": fnum(a_mes), "unidad": "% de la media",
-         "variacion": f"12 meses: {fnum(a12, 1)}% de la media", "nota": f"{deficit} meses por debajo del 90%"},
+         "variacion": f"12 meses: {fnum(a12, 1)}% de la media", "nota": f"{bajo_media} de {n_apo} meses por debajo de la media"},
         {"seccion": "generacion", "rotulo": "Generación del SIN, 12 meses", "valor": fnum(g_tot / 1000, 1), "unidad": "TWh",
          "variacion": f"{signo(g_var)} frente al año anterior", "nota": f"Térmica {fnum(termica)}%, solar y eólica {fnum(fncer, 1)}%"},
         {"seccion": "generacion", "rotulo": "Demanda del SIN, 12 meses", "valor": fnum(d_tot / 1000, 1), "unidad": "TWh",
          "variacion": f"{signo(d_var)} frente al año anterior", "nota": f"{mtxt}: {signo(vm(DEM)[2])} anual"},
         {"seccion": "transacciones", "rotulo": "Compras en bolsa, 12 meses", "valor": fnum(cb_tot / 1000, 1), "unidad": "TWh",
          "variacion": f"{signo(cb_var)} frente al año anterior", "nota": f"{mtxt}: {signo(cb_aa)} anual"},
-        {"seccion": "transacciones", "rotulo": "Demanda cubierta con contratos", "valor": fnum(cob12, 1), "unidad": "%",
-         "variacion": f"Ventas en contratos: {fnum(vc_tot / 1000, 1)} TWh", "nota": "100% − compras en bolsa de comercializadores / demanda comercial"},
+        {"seccion": "transacciones", "rotulo": f"Cobertura de la demanda comercial, {mtxt}", "valor": fnum(COB.get(mf, np.nan), 1), "unidad": "%",
+         "variacion": f"12 meses: {fnum(cob12, 1)}%", "nota": "100% − compras en bolsa de comercializadores ÷ demanda comercial"},
     ]
 
     X12 = [mes_c(p) for p in idx12]
@@ -574,11 +629,12 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
         "precio": {
             "diario": {"x": [d.strftime("%Y-%m-%d") for d in pdia["Date"]], "bolsa": [r(v, 1) for v in pdia["valor"]],
                        "max_h": [r(v, 1) for v in pdia["max_h"]], "escasez": [r(v, 1) for v in pdia["esc"]]},
-            "mensual": {"x": X12, "actual": serie(P, idx12, 1), "anterior": aa(P)},
+            "mensual": {"x": X12, "actual": serie(P, idx12, 1), "anterior": aa(P, 1)},
             "kpis": [
                 {"rotulo": f"Precio de bolsa {mtxt}", "valor": fnum(p_mes, 1), "unidad": "$/kWh", "variacion": f"{signo(p_aa)} anual"},
-                {"rotulo": f"Máximo horario de {mtxt}", "valor": fnum(max_h), "unidad": "$/kWh", "variacion": f"{signo(p_mm)} el promedio frente al mes anterior"},
-                {"rotulo": "Bolsa frente a escasez", "valor": fnum(ratio), "unidad": "%", "variacion": f"Escasez: {fnum(ESC.get(mf, np.nan), 1)} $/kWh"},
+                {"rotulo": f"Máximo horario de {mtxt}", "valor": fnum(max_h), "unidad": "$/kWh", "variacion": f"Máximo de {mes_c(mf - 1)}: {fnum(max_h_ant)} $/kWh"},
+                {"rotulo": "Bolsa ÷ precio de escasez (PrecEsca)", "valor": fnum(ratio), "unidad": "%",
+                 "variacion": f"PrecEsca: {fnum(ESC.get(mf, np.nan), 1)}; activación: {fnum(esc_m['PrecEscaAct'].get(mf, np.nan), 1)} $/kWh"},
             ],
         },
         "estacionalidad": {"precio": est_p, "embalse": est_e, "anio": y0},
@@ -595,7 +651,7 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
         "rest_tarifa": {"x": X12, "bolsa": serie(P, idx12, 1),
                         "aliviadas": [r(por_kwh(CAR["rest"], p), 2) for p in idx12], "sin_alivio": [r(por_kwh(RSA, p), 2) for p in idx12]},
         "demanda_real": {"x": X12, "total": serie(DR["total"], idx12, 0), "anterior": aa(DR["total"]), "regulada": serie(DR["reg"], idx12, 0),
-                         "no_regulada": serie(DR["noreg"], idx12, 0),
+                         "no_regulada": serie(DR["noreg"], idx12, 0), "otros": serie(DR["otros"], idx12, 0),
                          "diario": {"x": [d.strftime("%Y-%m-%d") for d in dr_dia["Date"]], "v": [r(v * GWH, 2) for v in dr_dia["valor"]]}},
         "seguridad": {"x": X12, "real": serie(GEN, idx12, 0), "ideal": serie(GID, idx12, 0), "seguridad": serie(GSEG, idx12, 1),
                       "pct": [r(GSEG.get(p, np.nan) / GEN.get(p, np.nan) * 100, 2) for p in idx12], "plantas": plantas_seg},
@@ -606,7 +662,7 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
         "restricciones": {"x": X12, "rest": serie(CAR["rest"], idx12, 1), "desv": serie(CAR["desv"], idx12, 1), "agc": serie(CAR["agc"], idx12, 1),
                           "unitario": [r(CAR["rest"].get(p, np.nan) * 1000 / DCOM.get(p, np.nan), 2) for p in idx12]},
         "embalses": {"x": [d.strftime("%Y-%m-%d") for d in edia["Date"]], "actual": [r(v, 1) for v in edia["pct"]], "anterior": edia_aa,
-                     "agentes": emb_rank, "condicion": condicion, "semaforo": sem},
+                     "agentes": emb_rank, "condicion": condicion, "condicion_fecha": cond_fecha},
         "aportes": {"x": X12, "aportes": serie(APO, idx12, 0), "media": serie(MED, idx12, 0),
                     "pct": [r(APO.get(p, np.nan) / MED.get(p, np.nan) * 100, 0) for p in idx12]},
         "generacion": {"x": X12, "fuentes": {f: serie(gf[f], idx12, 0) for f in fuentes},
@@ -616,6 +672,8 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
         "generadores": {"ranking": rk_gen, "hhi": r(hhi, 0), "cr3": r(cr3, 1), "grupos": top_grupos},
         "bolsa": {"x": X12, "gwh": serie(CBS, idx12, 0), "cop": serie(CBC, idx12, 1), "compradores": rk_cb, "vendedores": rk_vb},
         "contratos": {"x": X12, "ventas": serie(VCS, idx12, 0), "demanda": serie(DCOM, idx12, 0), "cobertura": serie(COB, idx12, 1),
+                      "compras_reg": serie(CCR, idx12, 0), "compras_noreg": serie(CCN, idx12, 0),
+                      "bolsa_com": [r(EXP.get(p, np.nan) * DCOM.get(p, np.nan) / 100, 0) for p in idx12],
                       "vendedores": rk_vc},
     }
 

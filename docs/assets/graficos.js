@@ -94,7 +94,7 @@
 
     const m = { t: 8, r: e2 ? 50 : 10, b: 26, l: 50 };
     const iw = W - m.l - m.r, ih = H - m.t - m.b;
-    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": o.titulo || "Gráfico" }, cont);
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": o.titulo || (cont.closest("figure")?.querySelector("figcaption")?.textContent) || "Gráfico" }, cont);
     svg.style.height = H + "px";
     const y = (v, e) => m.t + ih - ((v - e.min) / (e.max - e.min)) * ih;
     const hayBarras = o.series.some((s) => s.tipo === "barra");
@@ -147,7 +147,7 @@
           } else {
             w = ancho / barras.length; x0 = x(i) - ancho / 2 + k * w; y0 = Math.min(0, v); y1 = Math.max(0, v);
           }
-          const yy1 = y(y1, e1), yy0 = y(y0, e1);
+          const eb = s.eje === 2 && e2 ? e2 : e1, yy1 = y(y1, eb), yy0 = y(y0, eb);
           el("rect", { x: x0 + 0.5, y: yy1, width: Math.max(1, w - 1), height: Math.max(0.5, yy0 - yy1),
                        fill: typeof s.c === "function" ? s.c(v) : s.c }, g);
         });
@@ -204,14 +204,14 @@
         `${s.n}: ${fmt(s.v[i], s.eje === 2 ? (o.dec2 ?? 1) : (o.dec ?? 0), s.eje === 2 ? (o.suf2 || "") : (o.suf || ""))}`).join("<br>");
       tip.hidden = false;
       tip.style.left = Math.min(ev.clientX + 14, window.innerWidth - tip.offsetWidth - 8) + "px";
-      tip.style.top = (ev.clientY + 14) + "px";
+      tip.style.top = Math.min(ev.clientY + 14, window.innerHeight - tip.offsetHeight - 8) + "px";
     };
     capa.addEventListener("pointermove", mostrar);
     capa.addEventListener("pointerleave", () => { guia.setAttribute("visibility", "hidden"); tip.hidden = true; });
   }
 
   function horizontal(cont, items, o = {}) {
-    cont._items = items;
+    cont._items = items; cont._csvValor = o.csvValor;
     cont._o = null; cont._tabla = null;
     cont.innerHTML = "";
     if (!items || !items.length) return vacio(cont, o.vacio);
@@ -259,11 +259,12 @@
       const tb = document.createElement("tbody");
       orden.slice(0, o.max || 500).forEach((f) => {
         const tr = document.createElement("tr");
-        if (o.alElegir) { tr.tabIndex = 0; tr.className = "elegible"; if (o.elegida && o.elegida === f.c) tr.setAttribute("aria-selected", "true"); }
+        if (o.alElegir) { tr.tabIndex = 0; tr.className = "elegible"; if (o.elegida && o.elegida === f.c) tr.setAttribute("aria-current", "true"); }
         cols.forEach((c) => {
           const td = document.createElement("td");
           if (c.num) td.className = "num";
-          td.textContent = c.num ? (f[c.k] === null || f[c.k] === undefined ? "–" : fmt(f[c.k], c.dec ?? 0, c.suf || "")) : (f[c.k] ?? "");
+          const dec = c.decFila && f.dec !== undefined ? f.dec : (c.dec ?? 0);
+          td.textContent = c.num ? (f[c.k] === null || f[c.k] === undefined ? "–" : fmt(f[c.k], dec, c.suf || "")) : (f[c.k] ?? "");
           tr.appendChild(td);
         });
         if (o.alElegir) {
@@ -290,15 +291,15 @@
     const filas = [];
     if (cont._o) {
       const o = cont._o, vis = o.series.filter((s) => !cont._ocultas.has(s.n));
-      filas.push([q(o.fechas ? "Fecha" : "Mes"), ...vis.map((s) => q(s.n))].join(";"));
+      filas.push([q(o.rotuloX || (o.fechas ? "Fecha" : "Mes")), ...vis.map((s) => q(s.n))].join(";"));
       o.x.forEach((xx, i) => filas.push([q(xx), ...vis.map((s) => num(s.v[i]))].join(";")));
     } else if (cont._tabla) {
       const { cols, filas: fs } = cont._tabla;
       filas.push(cols.map((c) => q(c.t)).join(";"));
       fs.forEach((f) => filas.push(cols.map((c) => (c.num ? num(f[c.k]) : q(f[c.k]))).join(";")));
     } else if (cont._items) {
-      filas.push([q("Nombre"), q("Valor")].join(";"));
-      cont._items.forEach((d) => filas.push([q(d.nombre), num(d.valor)].join(";")));
+      filas.push([q("Nombre"), q(cont._csvValor || "Valor")].join(";"));
+      cont._items.forEach((d) => filas.push([q(d.nombre), num(d.csv ?? d.valor)].join(";")));
     } else return;
     const blob = new Blob(["﻿" + filas.join("\r\n")], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");

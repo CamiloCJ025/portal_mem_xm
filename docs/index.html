@@ -65,7 +65,7 @@
 
   <section class="seccion seccion--indicadores" aria-labelledby="t-ind">
     <div class="marco">
-      <h2 id="t-ind" class="titulo-menor">Indicadores del último mes publicado</h2>
+      <h2 id="t-ind" class="titulo-menor">Indicadores del último mes con transacciones publicadas</h2>
       <div class="tablero" id="kpis"></div>
     </div>
   </section>
@@ -101,12 +101,12 @@
           <figure class="grafico">
             <div class="grafico__cabeza"><figcaption id="cap-d-cambios">Qué cambió frente a los 7 días anteriores</figcaption><button type="button" class="enlace" data-csv="t-d-cambios">Descargar CSV</button></div>
             <div id="t-d-cambios" class="tabla"></div>
-            <p class="fuente">Fuente: XM Sinergox: PrecBolsNaci, DemaSIN, Gene, AporEner, AporEnerMediHist, PorcVoluUtilDiar, DispoReal, Gene y GeneSeguridad por recurso. Referencia = promedio de los 7 días anteriores con dato.</p>
+            <p class="fuente">Fuente: XM Sinergox: PrecBolsNaci, PrecEsca, DemaSIN, Gene, AporEner, AporEnerMediHist y PorcVoluUtilDiar del sistema; DispoReal, Gene y GeneSeguridad por recurso. Referencia = promedio de los 7 días anteriores (los días sin dato no cuentan). En las filas que ya son porcentajes, el cambio se lee en la diferencia (puntos porcentuales).</p>
           </figure>
           <figure class="grafico">
           <div class="grafico__cabeza"><figcaption id="cap-d-horas">Precio de bolsa por hora</figcaption><button type="button" class="enlace" data-csv="g-d-horas">Descargar CSV</button></div>
           <div id="g-d-horas" class="lienzo"></div>
-          <p class="fuente">Fuente: XM Sinergox: PrecBolsNaci y Gene del sistema, valores horarios. Promedio de referencia = promedio de cada hora en los 7 días anteriores al día elegido.</p>
+          <p class="fuente">Fuente: XM Sinergox: PrecBolsNaci, MaxPrecOferNal y Gene del sistema, valores horarios. Promedio de referencia = promedio de cada hora en los 7 días anteriores al día elegido.</p>
         </figure>
         </div>
         <div class="rejilla rejilla--dos">
@@ -118,7 +118,7 @@
           <figure class="grafico">
             <div class="grafico__cabeza"><figcaption id="cap-d-ofertas">Precios de oferta del día</figcaption><button type="button" class="enlace" data-csv="t-d-ofertas">Descargar CSV</button></div>
             <div id="t-d-ofertas" class="tabla tabla--alta"></div>
-            <p class="fuente">Fuente: XM Sinergox: PrecOferDesp (precio de oferta de despacho), DispoReal y Gene por recurso del día elegido.</p>
+            <p class="fuente">Fuente: XM Sinergox: PrecOferDesp (precio de oferta de despacho de los recursos despachados centralmente, incluye el CEE; promedio de las horas del día), DispoReal y Gene por recurso del día elegido.</p>
           </figure>
         </div>
       </div>
@@ -239,7 +239,7 @@
         <figure class="grafico">
           <div class="grafico__cabeza"><figcaption>Volumen útil de los embalses por agente al último día (%)</figcaption><button type="button" class="enlace" data-csv="g-embalse-agentes">Descargar CSV</button></div>
           <div id="g-embalse-agentes" class="barras-h"></div>
-          <p class="fuente">Fuente: XM Sinergox: VoluUtilDiarEner y CapaUtilDiarEner por embalse; agente según ListadoRecursos.</p>
+          <p class="fuente">Fuente: XM Sinergox: VoluUtilDiarEner y CapaUtilDiarEner por embalse. Cada embalse se asigna a la central que lo usa con una tabla propia de este portal, y la central a su agente según ListadoRecursos.</p>
         </figure>
       </div>
     </div>
@@ -256,6 +256,7 @@
           <p class="fuente">Fuente: XM Sinergox: DemaReal, DemaRealReg y DemaRealNoReg (demanda de usuarios regulados y no regulados del SIN, sin alumbrado público).</p>
         </figure>
       <p class="hallazgo hallazgo--menor" data-titular="demanda"></p>
+      <p class="hallazgo hallazgo--menor hallazgo--pegado" data-titular="upme"></p>
       <div class="rejilla rejilla--dos">
         <figure class="grafico">
           <div class="grafico__cabeza"><figcaption>Demanda de energía del SIN (GWh) y variación anual (%)</figcaption><button type="button" class="enlace" data-csv="g-demanda">Descargar CSV</button></div>
@@ -278,9 +279,9 @@
       <p class="hallazgo" data-titular="seguridad"></p>
       <div class="rejilla rejilla--lateral">
         <figure class="grafico">
-          <div class="grafico__cabeza"><figcaption>Generación real frente a generación ideal del sistema (GWh) y participación de la generación de seguridad (%)</figcaption><button type="button" class="enlace" data-csv="g-seguridad">Descargar CSV</button></div>
+          <div class="grafico__cabeza"><figcaption>Generación de seguridad del sistema (GWh) y su participación en la generación real (%)</figcaption><button type="button" class="enlace" data-csv="g-seguridad">Descargar CSV</button></div>
           <div id="g-seguridad" class="lienzo"></div>
-          <p class="fuente">Fuente: XM Sinergox: Gene y GeneIdea por sistema; GeneSeguridad por recurso sumada para el sistema. Porcentaje = GeneSeguridad ÷ Gene.</p>
+          <p class="fuente">Fuente: XM Sinergox: GeneSeguridad por recurso sumada para el sistema y Gene del sistema. Porcentaje = GeneSeguridad ÷ Gene. A nivel sistema XM publica la generación ideal igual a la real; la diferencia entre ambas se ve por tecnología en el gráfico siguiente.</p>
         </figure>
         <figure class="grafico">
           <div class="grafico__cabeza"><figcaption id="cap-ideal-tec">Generación real frente a ideal por tecnología en el periodo (GWh)</figcaption><button type="button" class="enlace" data-csv="g-ideal-tec">Descargar CSV</button></div>
@@ -300,7 +301,7 @@
       <p class="hallazgo hallazgo--menor" data-titular="tecnologia"></p>
       <div class="rejilla rejilla--lateral">
         <figure class="grafico">
-          <div class="grafico__cabeza"><figcaption id="cap-matriz">Generación real mensual</figcaption><div class="segmentado segmentado--chico" role="group" aria-label="Agrupar por"><button type="button" data-agrupa="tec">Tecnología</button><button type="button" data-agrupa="fuente">Fuente</button></div><div class="segmentado segmentado--chico" role="group" aria-label="Unidad"><button type="button" data-unidad="gwh">GWh</button><button type="button" data-unidad="pct">%</button></div><button type="button" class="enlace" data-csv="g-matriz">Descargar CSV</button></div>
+          <div class="grafico__cabeza"><figcaption id="cap-matriz">Generación real mensual</figcaption><div class="segmentado segmentado--chico" role="group" aria-label="Agrupar por"><button type="button" data-agrupa="tec">Tecnología</button><button type="button" data-agrupa="fuente">Energético</button></div><div class="segmentado segmentado--chico" role="group" aria-label="Unidad"><button type="button" data-unidad="gwh">GWh</button><button type="button" data-unidad="pct">%</button></div><button type="button" class="enlace" data-csv="g-matriz">Descargar CSV</button></div>
           <div id="g-matriz" class="lienzo"></div>
           <p class="fuente">Fuente: XM Sinergox: Gene por recurso; tecnología y combustible según ListadoRecursos.</p>
         </figure>
@@ -403,22 +404,22 @@
         </figure>
       <p class="hallazgo hallazgo--menor" data-titular="contratos"></p>
       <figure class="grafico">
-          <div class="grafico__cabeza"><figcaption>Ventas en contratos frente a la demanda comercial (GWh) y demanda cubierta con contratos (%)</figcaption><button type="button" class="enlace" data-csv="g-cobertura">Descargar CSV</button></div>
+          <div class="grafico__cabeza"><figcaption>Compras en contratos y en bolsa frente a la demanda comercial (GWh) y cobertura (%)</figcaption><button type="button" class="enlace" data-csv="g-cobertura">Descargar CSV</button></div>
           <div id="g-cobertura" class="lienzo"></div>
-          <p class="fuente">Fuente: XM Sinergox: VentContEner, DemaCome y CompBolsNaciEner de comercializadores.</p>
+          <p class="fuente">Fuente: XM Sinergox: CompContEnerReg y CompContEnerNoReg (compras en contratos para el mercado regulado y no regulado), CompBolsNaciEner de los agentes con actividad de comercialización y DemaCome.</p>
         </figure>
     </div>
   </section>
 
   <section id="restricciones" class="seccion">
     <div class="marco">
-      <h2>Restricciones y servicios complementarios</h2>
+      <h2>Restricciones, desviaciones y AGC</h2>
       <p class="proposito">Para ver cuánto cuestan las restricciones y otros cargos del sistema y cuánto representan por kWh de demanda.</p>
       <p class="hallazgo" data-titular="rest_tarifa"></p>
       <figure class="grafico">
           <div class="grafico__cabeza"><figcaption>Precio de bolsa frente a restricciones por kWh de demanda comercial ($/kWh)</figcaption><button type="button" class="enlace" data-csv="g-rest-tarifa">Descargar CSV</button></div>
           <div id="g-rest-tarifa" class="lienzo"></div>
-          <p class="fuente">Fuente: XM Sinergox: PrecBolsNaci, RestAliv, RestSinAliv y DemaCome. Restricciones por kWh = valor mensual de RestAliv (o RestSinAliv) ÷ demanda comercial del mes. Es un cálculo con datos de XM; la API no publica la componente tarifaria de restricciones de cada comercializador.</p>
+          <p class="fuente">Fuente: XM Sinergox: PrecBolsNaci, RestAliv (valor a cargo de los comercializadores por restricciones después de aplicar los alivios), RestSinAliv (según XM, valor de la generación de seguridad del sistema asociada a limitaciones de la red de transporte) y DemaCome. Valor por kWh = valor mensual ÷ demanda comercial del mes; no es la componente tarifaria de cada comercializador.</p>
         </figure>
       <p class="hallazgo hallazgo--menor" data-titular="restricciones"></p>
       <figure class="grafico">
@@ -434,16 +435,18 @@
       <h2>Metodología</h2>
       <dl class="metodo">
         <dt>Fuente</dt><dd>API pública de XM: Sinergox (servapibi.xm.com.co) y SIMEM (simem.co), sin credenciales. Los datos se descargan cada día de forma automática y debajo de cada gráfico se indica la métrica usada.</dd>
-        <dt>Periodo</dt><dd>Hasta 12 meses con transacciones publicadas, comparados con los mismos meses del año anterior. El filtro de periodo recorta gráficos, tablas y el explorador de agentes; los indicadores del tablero corresponden siempre al último mes publicado.</dd>
-        <dt>Precio de bolsa</dt><dd>Promedio aritmético de los precios horarios (PrecBolsNaci). Los precios de escasez son las seis métricas diarias que publica XM.</dd>
-        <dt>Hidrología</dt><dd>Volumen útil del SIN (PorcVoluUtilDiar) y aportes hídricos frente a la media histórica. La condición del sistema es la que publica SIMEM según el Estatuto de Riesgo de Desabastecimiento (conjunto ebc2d1).</dd>
-        <dt>Demanda</dt><dd>Demanda real (DemaReal): usuarios regulados y no regulados del SIN, sin alumbrado público. Demanda del SIN (DemaSIN): calculada con la generación neta, es la que se compara con la proyección de la UPME.</dd>
-        <dt>Generación de seguridad</dt><dd>Suma de GeneSeguridad de todos los recursos; su porcentaje se calcula sobre la generación real del sistema (Gene).</dd>
-        <dt>Disponibilidad</dt><dd>DispoReal por recurso, promedio de las horas reportadas en cada mes, en MW. Disponibilidad sobre capacidad = DispoReal ÷ CapEfecNeta más reciente del recurso.</dd>
+        <dt>Periodo</dt><dd>Hasta 12 meses con transacciones publicadas, comparados con los mismos meses del año anterior. El filtro de periodo recorta gráficos, tablas y el explorador de agentes; los indicadores corresponden al último mes con transacciones publicadas, salvo los embalses, que van al último día publicado. Las series diarias empiezan en el mismo mes que las mensuales y se extienden hasta el último día publicado.</dd>
+        <dt>Precio de bolsa</dt><dd>Promedio aritmético de los precios horarios (PrecBolsNaci). Precios de escasez: las seis métricas diarias de XM. PrecEsca es el precio de escasez que fija la CREG y se actualiza cada mes; PrecEscaAct (activación), PrecEscaMarg (marginal) y PrecEscaPon (ponderado) se calculan según la Resolución CREG 140 de 2017; PrecEscaSup y PrecEscaInf son el precio de escasez superior e inferior. "Bolsa ÷ precio de escasez" usa PrecEsca.</dd>
+        <dt>Contratos</dt><dd>PrecPromContRegu y PrecPromContNoRegu: XM los publica por hora como valor de las ventas en contratos ÷ energía vendida; el valor mensual de este portal es el promedio simple de esos valores horarios, sin ponderar por energía. Contratos con entrega futura: precio promedio ponderado (PPP) de contratos mensuales de la última publicación de SIMEM.</dd>
+        <dt>Hidrología</dt><dd>Volumen útil del SIN (PorcVoluUtilDiar) y aportes hídricos (AporEner) frente a la media histórica que publica XM (AporEnerMediHist). Estacionalidad: cada mes del año en curso frente al promedio, mínimo y máximo del mismo mes en los cinco años anteriores, solo con meses completos. Estatuto: resultado de la evaluación del Estatuto para Situaciones de Riesgo de Desabastecimiento que publica SIMEM (conjunto ebc2d1), tal como se publica.</dd>
+        <dt>Demanda</dt><dd>Tres métricas de XM con usos distintos. Demanda del SIN (DemaSIN): calculada con la generación neta; se compara con la proyección de la UPME. Demanda real (DemaReal): usuarios regulados y no regulados, sin alumbrado público; DemaRealReg + DemaRealNoReg no siempre suman DemaReal, y la diferencia se muestra aparte. Demanda comercial (DemaCome): demanda de los comercializadores más su participación en las pérdidas del STN y los consumos propios de los generadores; se usa para cobertura y restricciones por kWh.</dd>
+        <dt>Generación de seguridad</dt><dd>Suma de GeneSeguridad de todos los recursos; su porcentaje se calcula sobre la generación real del sistema (Gene). Tecnología y energético según el tipo y la fuente de energía de ListadoRecursos; los tipos o combustibles que el portal no reconoce se muestran como "Sin clasificar" o "Térmica sin clasificar".</dd>
+        <dt>Disponibilidad</dt><dd>DispoReal por recurso, promedio de las horas reportadas en cada mes, en MW. La disponibilidad por tecnología es la suma de esos promedios de las plantas que reportan DispoReal (plantas despachadas centralmente). Disponibilidad sobre capacidad = DispoReal ÷ CapEfecNeta más reciente del recurso. Generación promedio en MW = energía del día ÷ 24 h.</dd>
         <dt>Restricciones por kWh</dt><dd>RestAliv (o RestSinAliv) del mes ÷ demanda comercial (DemaCome) del mes. Es un cálculo con datos de XM, no la componente tarifaria que aplica cada comercializador.</dd>
-        <dt>Agentes</dt><dd>Por código SIC o por grupo empresarial (tres primeras letras del código). HHI: suma de los cuadrados de las participaciones en porcentaje.</dd>
-        <dt>Cobertura</dt><dd>100% menos las compras en bolsa de los comercializadores sobre la demanda comercial.</dd>
-        <dt>Datos incompletos</dt><dd id="incompletos">Si a un mes cerrado le faltan días en la publicación de XM, se muestra sin dato; no se completa ni se estima.</dd>
+        <dt>Agentes</dt><dd>Por código SIC o agrupados por las tres primeras letras del código SIC. Esa agrupación es una aproximación: no reúne filiales de un mismo grupo empresarial con prefijos distintos. HHI: suma de los cuadrados de las participaciones en porcentaje.</dd>
+        <dt>Cobertura</dt><dd>100% menos las compras en bolsa de los agentes con actividad de comercialización sobre la demanda comercial.</dd>
+        <dt>Detalle de un día</dt><dd>El día elegido se compara con el promedio de los 7 días anteriores; si no hay 7 días previos en la serie, no se muestra referencia. Se muestran cifras, no causas.</dd>
+        <dt>Datos incompletos</dt><dd id="incompletos">Si a un mes cerrado le faltan días en la publicación de XM, se muestra sin dato, también en las cifras por agente y en los totales de 12 meses; no se completa ni se estima.</dd>
       </dl>
       <p class="descarga">Todos los datos de esta página están en <a href="data/mem.json">data/mem.json</a>.</p>
     </div>
@@ -454,7 +457,7 @@
   <div class="marco"><p id="pie-texto">Fuente: XM, API Sinergox y SIMEM.</p></div>
 </footer>
 
-<div class="aviso-tooltip" id="tooltip" role="status" aria-live="polite" hidden></div>
+<div class="aviso-tooltip" id="tooltip" hidden></div>
 <script src="assets/graficos.js"></script>
 <script src="assets/app.js"></script>
 </body>

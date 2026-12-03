@@ -191,7 +191,7 @@ button, select, input { font: inherit; color: inherit; }
 .tabla td.num { text-align: right; white-space: nowrap; }
 .tabla tr.elegible { cursor: pointer; }
 .tabla tr.elegible:hover td { background: var(--fondo-suave); }
-.tabla tr[aria-selected="true"] td { background: var(--celeste-area); }
+.tabla tr[aria-current="true"] td { background: var(--celeste-area); }
 .tabla .sin-dato { min-height: 5rem; }
 
 /* ---------- filtros de la sección de últimos días */

@@ -30,9 +30,10 @@
   const ultimos = (arr) => (arr || []).slice(-S.periodo);
   function desdeDiario(fechas) {
     if (!fechas || !fechas.length) return 0;
-    const u = new Date(fechas[fechas.length - 1] + "T12:00");
-    const ini = new Date(u.getFullYear(), u.getMonth() - (S.periodo - 1), 1);
-    const iso = `${ini.getFullYear()}-${String(ini.getMonth() + 1).padStart(2, "0")}-01`;
+    // mismo primer mes que las series mensuales; los días posteriores al último mes cerrado se muestran como extensión
+    const MES_N = { ene: 1, feb: 2, mar: 3, abr: 4, may: 5, jun: 6, jul: 7, ago: 8, sep: 9, oct: 10, nov: 11, dic: 12 };
+    const [mm, aa] = ultimos(D.precio.mensual.x)[0].split("-");
+    const iso = `20${aa}-${String(MES_N[mm]).padStart(2, "0")}-01`;
     const i = fechas.findIndex((f) => f >= iso);
     return i < 0 ? 0 : i;
   }
@@ -64,7 +65,7 @@
       `Actualizado automáticamente el ${m.generado}, hora de Colombia.`;
     $("cap-est-precio").textContent = `Precio de bolsa por mes: ${D.estacionalidad.anio} frente a los ${m.anios_historia} años anteriores ($/kWh)`;
     $("cap-est-embalse").textContent = `Volumen útil al cierre de cada mes: ${D.estacionalidad.anio} frente a los ${m.anios_historia} años anteriores (%)`;
-    const fw = D.contratos_mercado.forward;
+    const fw = D.contratos_mercado.forward || {};
     if (fw.publicacion) $("cap-forward").textContent = `Contratos con entrega futura, publicación de SIMEM del ${fw.publicacion} ($/kWh)`;
     const inc = m.incompletos || [];
     $("incompletos").innerHTML = inc.length
@@ -80,13 +81,18 @@
     const em = D.embalses, e = $("estatuto");
     if (!em.condicion) return;
     e.hidden = false;
-    e.innerHTML = `<i style="background:var(${ESTADO[em.semaforo] || "--gris-suave"})"></i>` +
-      `Condición del sistema según el Estatuto de Riesgo de Desabastecimiento (SIMEM): <b>${esc(em.condicion)}</b>`;
+    e.innerHTML = `Resultado de la evaluación del Estatuto para Situaciones de Riesgo de Desabastecimiento` +
+      `${em.condicion_fecha ? ` del ${esc(em.condicion_fecha)}` : ""} (SIMEM): <b>${esc(em.condicion)}</b>`;
   }
 
   // ---------------- explorador de agentes
   function agentes(C) {
-    const met = $("f-metrica").value, act = $("f-actividad").value, nivel = $("f-nivel").value;
+    const sa = $("f-actividad");
+    if (!sa.dataset.listo) {
+      [...new Set((D.agentes || []).map((a) => a.a))].sort().forEach((t) => { const o = document.createElement("option"); o.value = o.textContent = t; sa.appendChild(o); });
+      sa.dataset.listo = "1";
+    }
+    const met = $("f-metrica").value, act = sa.value, nivel = $("f-nivel").value;
     const top = +$("f-top").value, q = $("f-buscar").value.trim().toLowerCase();
     const suma = (v) => ultimos(v).reduce((a, b) => a + (b || 0), 0);
     let filas = (D.agentes || []).filter((a) => a[met] && (!act || a.a === act)).map((a) => ({ ...a, total: suma(a[met]) }));
@@ -109,15 +115,18 @@
     G.horizontal($("g-agentes"), vista.map((a) => ({
       nombre: `${a.puesto}. ${a.n}`, detalle: nivel === "c" ? a.c : `${a.k} códigos`, valor: a.total, color: C.azul,
       texto: `${G.fmt(a.total, 0)} GWh (${G.fmt(a.part, 1)}%)` })), { vacio: "Ningún agente coincide con los filtros." });
-    $("cap-agentes").textContent = `${nivel === "g" ? "Grupos empresariales" : "Agentes"} por ${VARIABLE[met]} en los últimos ${S.periodo} meses (GWh y participación)`;
+    const conDato = ultimos(D.generacion.x.map((_, i) => (D.agentes || []).some((a) => a[met] && a[met][i] !== null && a[met][i] !== undefined)));
+    const sinDato = conDato.filter((v) => !v).length;
+    $("cap-agentes").textContent = `${nivel === "g" ? "Grupos por prefijo de código SIC" : "Agentes"} por ${VARIABLE[met]} en los últimos ${S.periodo} meses (GWh y participación)` +
+      (sinDato ? `; ${sinDato} ${sinDato === 1 ? "mes queda" : "meses quedan"} fuera por datos incompletos de XM` : "");
     $("concentracion").innerHTML = [
       ["Total del periodo", G.fmt(total, 0), "GWh", act ? `Solo actividad de ${act.toLowerCase()}` : "Todas las actividades"],
-      ["Índice HHI por grupo empresarial", G.fmt(hhi, 0), "", "Suma de los cuadrados de las participaciones (0 a 10.000)"],
-      ["Participación de los 3 mayores grupos", G.fmt(cr3, 1), "%", `${filas.length} ${nivel === "g" ? "grupos" : "agentes"} con ${VARIABLE[met]} en el periodo`],
+      ["Índice HHI por prefijo de código SIC", G.fmt(hhi, 0), "", "Suma de los cuadrados de las participaciones (0 a 10.000)"],
+      ["Participación de los 3 mayores prefijos", G.fmt(cr3, 1), "%", `${filas.length} ${nivel === "g" ? "grupos" : "agentes"} con ${VARIABLE[met]} en el periodo`],
     ].map(([t, v, u, p]) => `<div><dt>${t}</dt><dd>${v}<small>${u}</small></dd><p>${p}</p></div>`).join("");
     const lider = filas[0];
     $("hallazgo-agentes").textContent = lider
-      ? `En los últimos ${S.periodo} meses, los 3 mayores grupos empresariales concentran ${G.fmt(cr3, 0)}% de ${VARIABLE_ART[met]}` +
+      ? `En los últimos ${S.periodo} meses, los 3 mayores grupos (por prefijo de código SIC) concentran ${G.fmt(cr3, 0)}% de ${VARIABLE_ART[met]}` +
         ` (HHI ${G.fmt(hhi, 0)}); ${lider.n} lidera con ${G.fmt(lider.part, 1)}%.`
       : "No hay datos para la selección.";
   }
@@ -134,11 +143,12 @@
     const pl = (D.seguridad && D.seguridad.plantas) || [];
     opcionesTec($("fs-tec"), pl);
     const tec = $("fs-tec").value, q = $("fs-buscar").value.trim().toLowerCase();
-    const filas = pl.filter((p) => (!tec || p.tec === tec) && coincide(p, q)).map((p) => ({ c: p.c, n: p.n, ag: p.ag, tec: p.tec, gwh: suma(p.gwh) }))
-      .filter((p) => p.gwh > 0);
-    const total = filas.reduce((a, b) => a + b.gwh, 0);
-    filas.forEach((f) => (f.part = total ? (f.gwh / total) * 100 : 0));
-    $("cap-seguridad").textContent = `Generación de seguridad por planta en los últimos ${S.periodo} meses: ${G.fmt(total, 1)} GWh en ${filas.length} plantas`;
+    const base = pl.filter((p) => !tec || p.tec === tec).map((p) => ({ c: p.c, n: p.n, ag: p.ag, tec: p.tec, gwh: suma(p.gwh) })).filter((p) => p.gwh > 0);
+    const total = base.reduce((a, b) => a + b.gwh, 0);
+    base.forEach((f) => (f.part = total ? (f.gwh / total) * 100 : 0));
+    const filas = base.filter((p) => coincide(p, q));
+    $("cap-seguridad").textContent = `Generación de seguridad por planta en los últimos ${S.periodo} meses: ${G.fmt(total, 1)} GWh en ${base.length} plantas` +
+      (tec ? `, ${tec.toLowerCase()}` : "") + "; participación sobre ese total";
     G.tabla($("t-seguridad"), [
       { k: "n", t: "Planta" }, { k: "ag", t: "Agente" }, { k: "tec", t: "Tecnología" },
       { k: "gwh", t: "Seguridad (GWh)", num: true, dec: 1 }, { k: "part", t: "Participación (%)", num: true, dec: 1 }],
@@ -156,20 +166,21 @@
     const fc = D.disponibilidad && D.disponibilidad.cap_fecha;
     $("cap-disp").textContent = `Disponibilidad real promedio por planta en los últimos ${S.periodo} meses (${filas.length} plantas)` +
       (fc ? `; capacidad efectiva neta al ${fc}` : "");
-    G.tabla($("t-disponibilidad"), [
+    const cols = [
       { k: "n", t: "Planta" }, { k: "ag", t: "Agente" }, { k: "tec", t: "Tecnología" },
-      { k: "cap", t: "Capacidad (MW)", num: true, dec: 1 },
+      { k: "cap", t: "Capacidad efectiva neta (MW)", num: true, dec: 1 },
       { k: "disp", t: "Disponibilidad (MW)", num: true, dec: 1 },
       { k: "pct", t: "Disp. ÷ cap. (%)", num: true, dec: 1 },
-      { k: "gen", t: "Generación (GWh)", num: true, dec: 1 }],
-      filas, { orden: { k: "cap", desc: true }, elegida: S.planta, alElegir: (f) => { S.planta = f.c; tablaDisponibilidad(); plantaElegida(); },
+      { k: "gen", t: "Generación (GWh)", num: true, dec: 1 }];
+    let elegida = S.planta;
+    if (!filas.some((f) => f.c === elegida)) elegida = filas.length ? [...filas].sort((a, b) => (b.cap || 0) - (a.cap || 0))[0].c : null;
+    G.tabla($("t-disponibilidad"), cols, filas, { orden: { k: "cap", desc: true }, elegida, alElegir: (f) => { S.planta = f.c; tablaDisponibilidad(); },
                vacio: pl.length ? "Ninguna planta coincide con los filtros." : "Este dato aparecerá con la próxima actualización." });
-    if (!S.planta && filas.length) { S.planta = [...filas].sort((a, b) => (b.cap || 0) - (a.cap || 0))[0].c; }
-    plantaElegida();
+    plantaElegida(elegida);
   }
 
-  function plantaElegida() {
-    const pl = ((D.disponibilidad && D.disponibilidad.plantas) || []).find((p) => p.c === S.planta);
+  function plantaElegida(c) {
+    const pl = ((D.disponibilidad && D.disponibilidad.plantas) || []).find((p) => p.c === c);
     const C = paleta();
     if (!pl) { G.vacio($("g-disp-planta"), "Elija una planta en la tabla."); return; }
     $("cap-disp-planta").textContent = `Disponibilidad real de ${pl.n} (${pl.ag}, ${pl.tec.toLowerCase()}) en MW`;
@@ -182,13 +193,15 @@
   const ventana = (arr) => (arr || []).slice(-S.ventana);
   const promV = (v) => { const x = ventana(v).filter((y) => y !== null && y !== undefined); return x.length ? x.reduce((a, b) => a + b, 0) / x.length : null; };
   const ultimoV = (v) => { const x = ventana(v); for (let i = x.length - 1; i >= 0; i--) if (x[i] !== null && x[i] !== undefined) return x[i]; return null; };
-  const sumaV = (v) => ventana(v).reduce((a, b) => a + (b || 0), 0);
+  const hay = (v) => v !== null && v !== undefined;
+  const sumaV = (v) => { const x = ventana(v).filter(hay); return x.length ? x.reduce((a, b) => a + b, 0) : null; };
 
   function reciente() {
     const R = D.reciente, C = paleta();
     const cv = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
     if (!R) {
-      ["g-r-disp-tec", "g-r-gen-tec", "g-r-planta", "g-r-precio", "g-r-demanda", "g-r-hidro"].forEach((id) => G.vacio($(id), "Este dato aparecerá con la próxima actualización."));
+      ["g-r-disp-tec", "g-r-gen-tec", "g-r-planta", "g-r-precio", "g-r-demanda", "g-r-hidro", "t-r-plantas"].forEach((id) => G.vacio($(id), "Este dato aparecerá con la próxima actualización."));
+      $("dia").hidden = true;
       return;
     }
     const x = ventana(R.x), u = R.ultimo || {}, tec = $("fr-tec").value, q = $("fr-buscar").value.trim().toLowerCase();
@@ -202,7 +215,7 @@
       `embalses ${u.embalse || "sin dato"}. Los días sin publicación se muestran vacíos.`;
 
     // tecnologías: disponibilidad y generación
-    const tecs = Object.keys(R.disp_tec || {}).concat(Object.keys(R.gen_tec || {})).filter((t, i, a) => a.indexOf(t) === i).sort();
+    const tecs = [...new Set((R.plantas || []).map((p) => p.tec).concat(Object.keys(R.gen_tec || {})))].sort();
     const sel = $("fr-tec");
     if (!sel.dataset.listo) { tecs.forEach((t) => { const o = document.createElement("option"); o.value = o.textContent = t; sel.appendChild(o); }); sel.dataset.listo = "1"; }
     const elegidas = (obj) => Object.entries(obj || {}).filter(([t]) => !tec || t === tec);
@@ -211,7 +224,7 @@
     $("cap-r-gen-tec").textContent = `Generación real diaria por tecnología${sufTec} (GWh)`;
     const dt = elegidas(R.disp_tec), gt = elegidas(R.gen_tec);
     dt.length ? G.dibujar($("g-r-disp-tec"), { x, fechas: true, apiladas: true, dec: 0, suf: " MW", series: dt.map(([t, v]) => B(t, v, cv(TEC_COLOR[t] || "--gris-suave"))) })
-              : G.vacio($("g-r-disp-tec"), "XM no publicó disponibilidad por planta para estos días.");
+              : G.vacio($("g-r-disp-tec"), tec ? `XM no publica disponibilidad real (DispoReal) de plantas de tecnología ${tec.toLowerCase()} en esta serie.` : "XM no publicó disponibilidad por planta para estos días.");
     gt.length ? G.dibujar($("g-r-gen-tec"), { x, fechas: true, apiladas: true, dec: 1, suf: " GWh", series: gt.map(([t, v]) => B(t, v, cv(TEC_COLOR[t] || "--gris-suave"))) })
               : G.vacio($("g-r-gen-tec"), "XM no publicó generación por planta para estos días.");
 
@@ -222,20 +235,21 @@
       return { c: p.c, n: p.n, ag: p.ag, tec: p.tec, cap: p.cap, ult: ultimoV(p.disp), disp: d,
                pct: d !== null && p.cap ? (d / p.cap) * 100 : null, gen: promV(p.gen), seg: sumaV(p.seg) };
     });
+    let elegidaR = S.plantaR;
+    if (!filas.some((f) => f.c === elegidaR)) elegidaR = filas.length ? [...filas].sort((a, b) => (b.cap || 0) - (a.cap || 0))[0].c : null;
     $("cap-r-plantas").textContent = `Disponibilidad diaria por planta en los últimos ${S.ventana} días (${filas.length} plantas; MW salvo seguridad en GWh)` +
       (u.capacidad ? `; capacidad efectiva neta al ${u.capacidad}` : "");
     G.tabla($("t-r-plantas"), [
       { k: "n", t: "Planta" }, { k: "ag", t: "Agente" }, { k: "tec", t: "Tecnología" },
-      { k: "cap", t: "Capacidad", num: true, dec: 1 },
+      { k: "cap", t: "Capacidad efectiva neta", num: true, dec: 1 },
       { k: "ult", t: "Disp. último día", num: true, dec: 1 },
       { k: "disp", t: "Disp. promedio", num: true, dec: 1 },
       { k: "pct", t: "Disp. ÷ cap. (%)", num: true, dec: 1 },
       { k: "gen", t: "Gen. promedio", num: true, dec: 1 },
       { k: "seg", t: "Seguridad (GWh)", num: true, dec: 2 }],
-      filas, { orden: { k: "cap", desc: true }, elegida: S.plantaR, alElegir: (f) => { S.plantaR = f.c; reciente(); },
+      filas, { orden: { k: "cap", desc: true }, elegida: elegidaR, alElegir: (f) => { S.plantaR = f.c; reciente(); },
                vacio: pl.length ? "Ninguna planta coincide con los filtros." : "XM no publicó disponibilidad por planta para estos días." });
-    if ((!S.plantaR || !filas.some((f) => f.c === S.plantaR)) && filas.length) S.plantaR = [...filas].sort((a, b) => (b.cap || 0) - (a.cap || 0))[0].c;
-    const p = pl.find((y) => y.c === S.plantaR);
+    const p = pl.find((y) => y.c === elegidaR);
     if (p) {
       $("cap-r-planta").textContent = `${p.n} (${p.ag}, ${p.tec.toLowerCase()}): disponibilidad real y generación promedio diarias (MW)`;
       G.dibujar($("g-r-planta"), { x, fechas: true, dec: 1, suf: " MW", series: [
@@ -262,8 +276,7 @@
     for (let i = w.length - 1; i >= 0; i--) if (w[i] !== null && w[i] !== undefined) return x[i];
     return x[x.length - 1];
   }
-  const hay = (v) => v !== null && v !== undefined;
-  const ref7 = (v, i) => { const a = (v || []).slice(Math.max(0, i - 7), i).filter(hay); return a.length ? a.reduce((p, q) => p + q, 0) / a.length : null; };
+  const ref7 = (v, i) => { if (i < 7) return null; const a = (v || []).slice(i - 7, i).filter(hay); return a.length ? a.reduce((p, q) => p + q, 0) / a.length : null; };
   const sumaTec = (obj, i) => { const vs = Object.values(obj || {}).map((v) => v[i]).filter(hay); return vs.length ? vs.reduce((a, b) => a + b, 0) : null; };
   const firmar = (v, dec) => (hay(v) ? (v > 0 ? "+" : v < 0 ? "−" : "") + G.fmt(Math.abs(v), dec) : null);
 
@@ -280,54 +293,58 @@
     // tabla de variables del día frente a la referencia
     const fila = (n, v, dec, u) => {
       const d = v ? v[i] : null, r = ref7(v, i);
-      return { n: `${n}${u ? ` (${u})` : ""}`, d, r, dif: hay(d) && hay(r) ? d - r : null, var: hay(d) && hay(r) && r ? ((d - r) / Math.abs(r)) * 100 : null, dec };
+      const pct = u && u.startsWith("%");      // variación de un porcentaje: se lee en la diferencia (p. p.), no en %
+      return { n: `${n}${u ? ` (${u})` : ""}`, d, r, dif: hay(d) && hay(r) ? d - r : null,
+               var: !pct && hay(d) && hay(r) && r ? ((d - r) / Math.abs(r)) * 100 : null, dec };
     };
     const totDisp = R.x.map((_, k) => sumaTec(R.disp_tec, k));
     const filas = [
       fila("Precio de bolsa promedio", R.precio, 1, "$/kWh"), fila("Precio de bolsa máximo horario", R.max_h, 1, "$/kWh"),
       fila("Precio de escasez", (R.escasez || {}).PrecEsca, 1, "$/kWh"),
       fila("Demanda del SIN", R.demanda, 1, "GWh"), fila("Generación real", R.generacion, 1, "GWh"),
-      fila("Aportes hídricos", R.aportes_pct, 0, "% de la media"), fila("Volumen útil de los embalses", R.embalse, 1, "%"),
+      fila("Aportes hídricos", R.aportes_pct, 0, "% de la media"), fila("Volumen útil de los embalses", R.embalse, 1, "% del volumen útil"),
       fila("Disponibilidad real total", totDisp, 0, "MW"),
       ...Object.entries(R.disp_tec || {}).map(([t, v]) => fila(`Disponibilidad ${t.toLowerCase()}`, v, 0, "MW")),
       ...Object.entries(R.gen_tec || {}).map(([t, v]) => fila(`Generación ${t.toLowerCase()}`, v, 1, "GWh")),
       fila("Generación de seguridad", R.seg_total, 2, "GWh"),
     ].filter((f) => hay(f.d) || hay(f.r));
     filas.forEach((f, k) => (f.pos = k));
-    const cols = [{ k: "n", t: "Variable" }, { k: "d", t: "Día", num: true, dec: 1 }, { k: "r", t: "7 días antes", num: true, dec: 1 },
-                  { k: "var", t: "Var. (%)", num: true, dec: 1 }];
-    $("t-d-cambios")._orden = { k: "pos", desc: false };
-    G.tabla($("t-d-cambios"), cols, filas, { vacio: "XM no publicó datos para este día." });
+    const cols = [{ k: "n", t: "Variable" }, { k: "d", t: "Día", num: true, decFila: true }, { k: "r", t: "Prom. 7 días anteriores", num: true, decFila: true },
+                  { k: "dif", t: "Diferencia", num: true, decFila: true }, { k: "var", t: "Var. (%)", num: true, dec: 1 }];
+    G.tabla($("t-d-cambios"), cols, filas, { orden: { k: "pos", desc: false }, vacio: "XM no publicó datos para este día." });
     $("cap-d-cambios").textContent = hay(p) && hay(pr)
       ? `Precio de bolsa de ${G.fmt(p, 1)} $/kWh, ${firmar(p - pr, 1)} $/kWh (${firmar(((p - pr) / pr) * 100, 1)}%) frente al promedio de los 7 días anteriores`
       : "Variables del día frente al promedio de los 7 días anteriores";
 
     // curva horaria
     const ph = (R.precio_horario || {})[S.dia], gh = (R.gen_horaria || {})[S.dia];
-    const previos = R.x.slice(Math.max(0, i - 7), i).map((f) => (R.precio_horario || {})[f]).filter(Boolean);
+    const previos = i >= 7 ? R.x.slice(i - 7, i).map((f) => (R.precio_horario || {})[f]).filter(Boolean) : [];
     const promH = previos.length ? Array.from({ length: 24 }, (_, h) => { const v = previos.map((d) => d[h]).filter(hay); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; }) : null;
+    $("cap-d-horas").textContent = "Precio de bolsa y máximo precio de oferta nacional por hora del día ($/kWh), y generación horaria del SIN";
+    const mo = (R.max_oferta_horaria || {})[S.dia];
     if (ph) {
       const xs = ph.map((_, h) => String(h + 1));
-      G.dibujar($("g-d-horas"), { x: xs, cero: false, dec: 1, suf: " $/kWh", dec2: 0, suf2: " MW", series: [
+      G.dibujar($("g-d-horas"), { x: xs, rotuloX: "Hora", cero: false, dec: 1, suf: " $/kWh", dec2: 0, suf2: " MW", series: [
         { n: "Precio de bolsa del día", v: ph, c: C.azul, tipo: "linea", grosor: 2.4 },
+        ...(mo ? [{ n: "Máximo precio de oferta nacional (MaxPrecOferNal)", v: mo, c: C.rojo, tipo: "linea", dash: true, grosor: 1.2 }] : []),
         ...(promH ? [{ n: "Promedio por hora de los 7 días anteriores", v: promH, c: C.navy, tipo: "linea", dash: true, grosor: 1.4 }] : []),
         ...(gh ? [{ n: "Generación del SIN (MW, eje derecho)", v: gh, c: C.claro, tipo: "linea", eje: 2, grosor: 1.2 }] : [])] });
-      $("cap-d-horas").textContent = "Precio de bolsa por hora del día ($/kWh) y generación horaria del SIN";
     } else G.vacio($("g-d-horas"), "XM no publicó precios horarios para este día.");
 
     // plantas con mayor cambio de disponibilidad
     const pl = (R.plantas || []).filter((y) => (!tec || y.tec === tec) && coincide(y, q));
     const cambios = pl.map((y) => ({ y, d: y.disp[i], r: ref7(y.disp, i) })).filter((c) => hay(c.d) && hay(c.r) && Math.abs(c.d - c.r) >= 0.5)
       .map((c) => ({ ...c, dif: c.d - c.r })).sort((a, b) => Math.abs(b.dif) - Math.abs(a.dif)).slice(0, 12);
-    $("cap-d-disp").textContent = `Plantas con mayor cambio de disponibilidad frente a los 7 días anteriores (MW)${tec ? `, ${tec.toLowerCase()}` : ""}`;
+    $("cap-d-disp").textContent = `Las 12 plantas con mayor cambio de disponibilidad frente al promedio de los 7 días anteriores (MW; cambios de 0,5 MW o más)${tec ? `, ${tec.toLowerCase()}` : ""}`;
     G.horizontal($("g-d-disp"), cambios.map((c) => ({ nombre: c.y.n, detalle: `${c.y.ag}, ${c.y.tec.toLowerCase()}`, valor: Math.abs(c.dif),
-      color: c.dif < 0 ? C.navy : C.celeste, texto: `${firmar(c.dif, 1)} MW (de ${G.fmt(c.r, 1)} a ${G.fmt(c.d, 1)})` })),
-      { vacio: "Sin cambios de disponibilidad de 0,5 MW o más para la selección." });
+      color: c.dif < 0 ? C.navy : C.celeste, csv: +c.dif.toFixed(1), texto: `${firmar(c.dif, 1)} MW (de ${G.fmt(c.r, 1)} a ${G.fmt(c.d, 1)})` })),
+      { csvValor: "Diferencia frente al promedio de 7 días (MW)", vacio: "Sin cambios de disponibilidad de 0,5 MW o más para la selección." });
 
     // precios de oferta
-    $("cap-d-ofertas").textContent = `Precios de oferta de despacho del día${tec ? `, ${tec.toLowerCase()}` : ""} ($/kWh); precio de bolsa promedio del día: ${hay(p) ? G.fmt(p, 1) : "sin dato"}`;
-    const ofs = pl.filter((y) => y.ofe && hay(y.ofe[i])).map((y) => ({ c: y.c, n: y.n, ag: y.ag, tec: y.tec, o: y.ofe[i], d: y.disp[i], g: y.gen[i] }));
+    $("cap-d-ofertas").textContent = `Precio de oferta de despacho, promedio de las horas del día${tec ? `, ${tec.toLowerCase()}` : ""} ($/kWh); precio de bolsa promedio del día: ${hay(p) ? G.fmt(p, 1) : "sin dato"}`;
+    const ofs = pl.filter((y) => y.ofe && hay(y.ofe[i])).map((y) => ({ c: y.c, n: y.n, ag: y.ag, tec: y.tec, o: y.ofe[i], dp: hay(p) ? y.ofe[i] - p : null, d: y.disp[i], g: y.gen[i] }));
     G.tabla($("t-d-ofertas"), [{ k: "n", t: "Planta" }, { k: "tec", t: "Tecnología" }, { k: "o", t: "Oferta ($/kWh)", num: true, dec: 1 },
+      { k: "dp", t: "Oferta − bolsa", num: true, dec: 1 },
       { k: "d", t: "Disp. (MW)", num: true, dec: 1 }, { k: "g", t: "Gen. prom. (MW)", num: true, dec: 1 }],
       ofs, { orden: { k: "o", desc: true }, vacio: R.con_ofertas ? "Ninguna planta con oferta coincide con los filtros." : "La API de XM no entregó precios de oferta para estos días." });
   }
@@ -366,7 +383,8 @@
     const cm = D.contratos_mercado;
     G.dibujar($("g-contratos"), { x: M(cm.x), cero: false, dec: 1, suf: " $/kWh", series: [
       L("Bolsa", M(cm.bolsa), C.azul, { grosor: 2.4 }), L("Contratos regulados", M(cm.regulado), C.navy), L("Contratos no regulados", M(cm.no_regulado), C.celeste)] });
-    G.dibujar($("g-forward"), { x: cm.forward.x, cero: false, dec: 1, suf: " $/kWh", series: [
+    if (!cm.forward || !cm.forward.x || !cm.forward.x.length) G.vacio($("g-forward"), "Este dato aparecerá con la próxima actualización.");
+    else G.dibujar($("g-forward"), { x: cm.forward.x, cero: false, dec: 1, suf: " $/kWh", series: [
       L("Precio promedio ponderado", cm.forward.ppp, C.azul, { grosor: 2.4 }), L("Percentil 5", cm.forward.p5, C.gris, { dash: true, grosor: 1.2 }),
       L("Percentil 95", cm.forward.p95, C.gris, { dash: true, grosor: 1.2 })] });
 
@@ -375,7 +393,7 @@
     G.horizontal($("g-embalse-agentes"), D.embalses.agentes.map((a) => ({ nombre: a.agente, valor: a.pct, color: C.celeste })), { max: 100, dec: 1, suf: "%" });
     const ap = D.aportes;
     G.dibujar($("g-aportes"), { x: M(ap.x), dec: 0, suf: " GWh", dec2: 0, suf2: "%", series: [
-      B("Aportes", M(ap.aportes), C.azul), B("Media histórica", M(ap.media), C.claro), L("% de la media", M(ap.pct), C.navy, { eje: 2 })] });
+      B("Aportes", M(ap.aportes), C.azul), B("Media histórica", M(ap.media), C.claro), L("% de la media (eje derecho)", M(ap.pct), C.navy, { eje: 2 })] });
 
     const dr = D.demanda_real;
     if (dr) {
@@ -385,12 +403,13 @@
       } else {
         G.dibujar($("g-demanda-real"), { x: M(dr.x), apiladas: true, dec: 0, suf: " GWh", series: [
           B("Mercado regulado", M(dr.regulada), C.azul), B("Mercado no regulado", M(dr.no_regulada), C.celeste),
+          ...(dr.otros ? [B("No desagregada por XM (total − regulada − no regulada)", M(dr.otros), C.gris)] : []),
           L("Total del año anterior", M(dr.anterior), C.navy, { dash: true, grosor: 1.5 })] });
       }
     } else G.vacio($("g-demanda-real"), "Este dato aparecerá con la próxima actualización.");
     const dm = D.demanda;
     G.dibujar($("g-demanda"), { x: M(dm.x), dec: 0, suf: " GWh", dec2: 1, suf2: "%", series: [
-      B("Este periodo", M(dm.actual), C.azul), B("Año anterior", M(dm.anterior), C.claro), L("Variación anual", M(dm.var), C.navy, { eje: 2 })] });
+      B("Este periodo", M(dm.actual), C.azul), B("Año anterior", M(dm.anterior), C.claro), L("Variación anual (eje derecho)", M(dm.var), C.navy, { eje: 2 })] });
     const u = dm.upme, iu = Math.max(0, u.x.indexOf(M(dm.x)[0]));
     G.dibujar($("g-upme"), { x: u.x.slice(iu), cero: false, dec: 0, suf: " GWh", series: [
       L("Real", u.real.slice(iu), C.azul, { grosor: 2.8 }), L("UPME escenario bajo", u.bajo.slice(iu), C.gris, { dash: true, grosor: 1.2 }),
@@ -399,16 +418,16 @@
     // generación real vs ideal y generación de seguridad
     const sg = D.seguridad;
     if (sg) {
-      G.dibujar($("g-seguridad"), { x: M(sg.x), dec: 0, suf: " GWh", dec2: 2, suf2: "%", series: [
-        B("Generación real", M(sg.real), C.azul), B("Generación ideal", M(sg.ideal), C.claro),
-        L("Generación de seguridad (% de la real, eje derecho)", M(sg.pct), C.rojo, { eje: 2, grosor: 2 })] });
+      G.dibujar($("g-seguridad"), { x: M(sg.x), dec: 1, suf: " GWh", dec2: 2, suf2: "%", series: [
+        B("Generación de seguridad", M(sg.seguridad), C.azul),
+        L("Generación de seguridad (% de la generación real, eje derecho)", M(sg.pct), C.navy, { eje: 2, grosor: 2 })] });
     } else G.vacio($("g-seguridad"), "Este dato aparecerá con la próxima actualización.");
     tablaSeguridad();
     const tr = D.tecnologias;
     if (tr && tr.ideal) {
       const filas = [];
-      Object.keys(tr.series).forEach((t) => {
-        const re = suma(tr.series[t]), id = suma(tr.ideal[t] || []);
+      [...new Set([...Object.keys(tr.series), ...Object.keys(tr.ideal)])].forEach((t) => {
+        const re = suma(tr.series[t] || []), id = suma(tr.ideal[t] || []);
         filas.push({ nombre: `${t}, real`, valor: re, color: C.azul, texto: `${G.fmt(re, 0)} GWh` });
         filas.push({ nombre: `${t}, ideal`, valor: id, color: C.claro, texto: `${G.fmt(id, 0)} GWh (${re >= id ? "+" : "−"}${G.fmt(Math.abs(re - id), 0)})` });
       });
@@ -420,12 +439,12 @@
     const grupoSeries = S.agrupa === "tec" && D.tecnologias ? D.tecnologias.series : D.generacion.fuentes;
     const colorDe = (k) => (S.agrupa === "tec" && D.tecnologias ? cv(TEC_COLOR[k] || "--gris-suave") : C.fuente[k] || C.gris);
     const claves = Object.keys(grupoSeries), xg = M(D.generacion.x);
-    const totMes = xg.map((_, i) => claves.reduce((a, k) => a + (M(grupoSeries[k])[i] || 0), 0));
+    const totMes = xg.map((_, i) => { const v = claves.map((k) => M(grupoSeries[k])[i]).filter((y) => y !== null && y !== undefined); return v.length ? v.reduce((a, b) => a + b, 0) : null; });
     const pct = S.unidad === "pct";
     $("cap-matriz").textContent = `Generación real mensual por ${S.agrupa === "tec" ? "tecnología" : "fuente"} (${pct ? "% del mes" : "GWh"})`;
     $("cap-participacion").textContent = `Participación por ${S.agrupa === "tec" ? "tecnología" : "fuente"} en los últimos ${S.periodo} meses`;
     G.dibujar($("g-matriz"), { x: xg, apiladas: true, dec: pct ? 1 : 0, suf: pct ? "%" : " GWh", sufEje1: pct ? "%" : "",
-      series: claves.map((k) => B(k, M(grupoSeries[k]).map((v, i) => (pct ? (totMes[i] ? ((v || 0) / totMes[i]) * 100 : null) : v)), colorDe(k))) });
+      series: claves.map((k) => B(k, M(grupoSeries[k]).map((v, i) => (pct ? (v === null || v === undefined || !totMes[i] ? null : (v / totMes[i]) * 100) : v)), colorDe(k))) });
     const totK = Object.fromEntries(claves.map((k) => [k, suma(grupoSeries[k])]));
     const tot = Object.values(totK).reduce((a, b) => a + b, 0);
     G.horizontal($("g-participacion"), claves.map((k) => ({ nombre: k, valor: tot ? (totK[k] / tot) * 100 : 0, color: colorDe(k) }))
@@ -443,21 +462,25 @@
     reciente();
 
     const b = D.bolsa;
-    G.dibujar($("g-bolsa"), { x: M(b.x), dec: 0, suf: " GWh", dec2: 0, suf2: " mil millones COP", sufEje2: "", series: [
+    G.dibujar($("g-bolsa"), { x: M(b.x), dec: 0, suf: " GWh", dec2: 0, suf2: " miles de millones de COP", sufEje2: "", series: [
       B("Energía comprada en bolsa (GWh)", M(b.gwh), C.azul), L("Valor (miles de millones de COP, eje derecho)", M(b.cop), C.navy, { eje: 2 })] });
     const c = D.contratos;
-    G.dibujar($("g-cobertura"), { x: M(c.x), dec: 0, suf: " GWh", dec2: 1, suf2: "%", series: [
-      B("Ventas en contratos", M(c.ventas), C.azul), B("Demanda comercial", M(c.demanda), C.claro),
-      L("Demanda cubierta con contratos (%, eje derecho)", M(c.cobertura), C.navy, { eje: 2 })] });
+    G.dibujar($("g-cobertura"), { x: M(c.x), apiladas: true, dec: 0, suf: " GWh", dec2: 1, suf2: "%", series: [
+      ...(c.compras_reg ? [B("Compras en contratos, mercado regulado", M(c.compras_reg), C.azul),
+                           B("Compras en contratos, mercado no regulado", M(c.compras_noreg), C.celeste)] : []),
+      B("Compras en bolsa de comercializadores", M(c.bolsa_com || []), C.claro),
+      L("Demanda comercial", M(c.demanda), C.navy, { grosor: 2 }),
+      L("Cobertura: 100% − compras en bolsa de comercializadores ÷ demanda comercial (eje derecho)", M(c.cobertura), C.rojo, { eje: 2, dash: true })] });
 
     const rt = D.rest_tarifa;
     if (rt) {
-      G.dibujar($("g-rest-tarifa"), { x: M(rt.x), dec: 1, suf: " $/kWh", dec2: 1, suf2: " $/kWh", series: [
-        B("Restricciones aliviadas por kWh", M(rt.aliviadas), C.azul), B("Restricciones sin alivio por kWh", M(rt.sin_alivio), C.claro),
-        L("Precio de bolsa (eje derecho)", M(rt.bolsa), C.navy, { eje: 2, grosor: 2.2 })] });
+      G.dibujar($("g-rest-tarifa"), { x: M(rt.x), dec: 1, suf: " $/kWh", series: [
+        B("Restricciones aliviadas (RestAliv) por kWh", M(rt.aliviadas), C.azul),
+        B("Generación de seguridad por transporte (RestSinAliv) por kWh", M(rt.sin_alivio), C.claro),
+        L("Precio de bolsa", M(rt.bolsa), C.navy, { grosor: 2.2 })] });
     } else G.vacio($("g-rest-tarifa"), "Este dato aparecerá con la próxima actualización.");
     const r = D.restricciones;
-    G.dibujar($("g-cargos"), { x: M(r.x), apiladas: true, dec: 1, suf: " mil millones COP", series: [
+    G.dibujar($("g-cargos"), { x: M(r.x), apiladas: true, dec: 1, suf: " miles de millones de COP", series: [
       B("Restricciones aliviadas", M(r.rest), C.azul), B("Desviaciones", M(r.desv), C.celeste), B("AGC", M(r.agc), C.navy)] });
   }
 
@@ -488,9 +511,9 @@
     ["fd-tec", "fd-buscar"].forEach((id) => $(id).addEventListener("input", () => D && tablaDisponibilidad()));
     ["fr-tec", "fr-buscar"].forEach((id) => $(id).addEventListener("input", () => D && reciente()));
     $("dia-fecha").addEventListener("change", (ev) => { S.dia = ev.target.value; if (D) reciente(); });
-    $("dia-ult").addEventListener("click", () => { if (D) { S.dia = ultimaFechaCon(D.reciente.precio, ventana(D.reciente.x)); reciente(); } });
+    $("dia-ult").addEventListener("click", () => { if (D && D.reciente) { S.dia = ultimaFechaCon(D.reciente.precio, ventana(D.reciente.x)); reciente(); } });
     $("dia-max").addEventListener("click", () => {
-      if (!D) return;
+      if (!D || !D.reciente) return;
       const xw = ventana(D.reciente.x), pw = ventana(D.reciente.precio);
       let k = -1; pw.forEach((v, j) => { if (hay(v) && (k < 0 || v > pw[k])) k = j; });
       if (k >= 0) { S.dia = xw[k]; reciente(); }
@@ -506,7 +529,8 @@
     $("f-buscar").addEventListener("input", () => agentes(paleta()));
     document.addEventListener("click", (ev) => {
       const b = ev.target.closest("[data-csv]");
-      if (b) G.csv($(b.dataset.csv), `${b.dataset.csv.replace(/^[gt]-/, "mem-")}-` + (/-r-/.test(b.dataset.csv) ? `${S.ventana}d` : `${S.periodo}m`));
+      if (b) { const id = b.dataset.csv, suf = /-d-/.test(id) ? S.dia : /-r-/.test(id) ? `${S.ventana}d` : `${S.periodo}m`;
+              G.csv($(id), `${id.replace(/^[gt]-/, "mem-")}-${suf}`); }
     });
     const enlaces = [...document.querySelectorAll(".navegacion a")];
     const obs = new IntersectionObserver((entradas) => entradas.forEach((en) => {
