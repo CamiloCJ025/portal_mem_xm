@@ -527,13 +527,13 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
         semana_fin = max(dias_c); semana_ini = semana_fin - pd.Timedelta(days=6)
         hs = pd.date_range(semana_ini, semana_fin + pd.Timedelta(hours=23), freq="h")
         dd = pd.date_range(min(dias_c), semana_fin, freq="D")
-        pdia = ph_.groupby(ph_.index.normalize()).sum(min_count=24).reindex(dd) / 1000      # GWh, solo días con 24 horas
+        pron_dia = ph_.groupby(ph_.index.normalize()).sum(min_count=24).reindex(dd) / 1000      # GWh, solo días con 24 horas
         rdia = rh.groupby(rh.index.normalize()).agg(lambda v: v.sum() if len(v) == 24 else np.nan).reindex(dd) / 1000 if len(rh) else pd.Series(np.nan, index=dd)
         areas = pr[pr["FH"].between(hs[0], hs[-1])].groupby("CodigoAreaOperativa")["v"].sum() / 1e6
         err = ((ph_.reindex(hs) - rh.reindex(hs)) / rh.reindex(hs)).dropna() * 100
         cnd = {"semana": [fecha(semana_ini), fecha(semana_fin)], "publicacion": fecha(pr["FP"].max()), "fuente_real": fuente_real,
                "horas": [h.strftime("%Y-%m-%d %H") for h in hs], "pron_h": [r(v, 0) for v in ph_.reindex(hs)], "real_h": [r(v, 0) for v in rh.reindex(hs)],
-               "dias": [d.strftime("%Y-%m-%d") for d in dd], "pron_d": [r(v, 2) for v in pdia], "real_d": [r(v, 2) for v in rdia],
+               "dias": [d.strftime("%Y-%m-%d") for d in dd], "pron_d": [r(v, 2) for v in pron_dia], "real_d": [r(v, 2) for v in rdia],
                "areas": {a: r(v, 1) for a, v in areas.items()},
                "mape_h": r(err.abs().mean(), 2) if len(err) else None, "sesgo_h": r(err.mean(), 2) if len(err) else None, "horas_comparadas": int(len(err))}
 
