@@ -19,6 +19,12 @@ log = logging.getLogger(__name__)
 
 URL_XM = "https://servapibi.xm.com.co"
 URL_SIMEM = "https://www.simem.co/backend-files/api/PublicData"
+def _vacio(*cols):
+    """Tabla vacía con tipos correctos (la consulta no trajo datos)."""
+    tipos = {"Date": "datetime64[ns]", "codigo": "object"}
+    return pd.DataFrame({c: pd.Series(dtype=tipos.get(c, "float64")) for c in cols})
+
+
 RUTAS = {"hourly": "HourlyEntities", "daily": "DailyEntities", "monthly": "MonthlyEntities"}
 HORAS = [f"Values_Hour{h:02d}" for h in range(1, 25)]
 
@@ -73,7 +79,7 @@ class XM:
         """-> [Date, codigo, valor, max_h, min_h] diario."""
         df = self._rango("hourly", metrica, entidad, ini, fin)
         if df.empty:
-            return pd.DataFrame(columns=["Date", "codigo", "valor", "max_h", "min_h"])
+            return _vacio("Date", "codigo", "valor", "max_h", "min_h")
         h = df[[c for c in HORAS if c in df]].apply(pd.to_numeric, errors="coerce")
         out = pd.DataFrame({"Date": df["Date"], "codigo": df.get("Values_code", "Sistema"),
                             "valor": h.sum(axis=1, min_count=1) if agregacion == "sum" else h.mean(axis=1),
@@ -84,7 +90,7 @@ class XM:
         """-> [Date, codigo, valor]."""
         df = self._rango(ruta, metrica, entidad, ini, fin)
         if df.empty:
-            return pd.DataFrame(columns=["Date", "codigo", "valor"])
+            return _vacio("Date", "codigo", "valor")
         cod = df["Values_code"] if "Values_code" in df else df.get("Name", df.get("Code", pd.Series("Sistema", index=df.index)))
         val = df["Value"] if "Value" in df else df.get("Values_Value")
         out = pd.DataFrame({"Date": df["Date"], "codigo": cod, "valor": pd.to_numeric(val, errors="coerce")})

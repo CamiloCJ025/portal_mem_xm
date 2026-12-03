@@ -8,7 +8,11 @@
   const VARIABLE = { gen: "generación real", cb: "compras en bolsa", vb: "ventas en bolsa", vc: "ventas en contratos" };
 
   let D = null;
-  const S = { periodo: +(leer("mem-periodo") || 12), unidad: "gwh" };
+  const S = { periodo: +(leer("mem-periodo") || 12), unidad: "gwh", agrupa: "tec", vistadem: "mensual", planta: null };
+  const ESC_COLOR = { PrecEsca: "--rojo", PrecEscaAct: "--ambar", PrecEscaMarg: "--navy", PrecEscaPon: "--verde", PrecEscaSup: "--celeste", PrecEscaInf: "--gris-suave" };
+  const TEC_COLOR = { "Hidráulica": "--azul", "Térmica": "--navy", "Solar": "--verde", "Eólica": "--celeste", "Cogeneración": "--gris-suave" };
+  const suma = (v) => ultimos(v).reduce((a, b) => a + (b || 0), 0);
+  const prom = (v) => { const x = ultimos(v).filter((y) => y !== null && y !== undefined); return x.length ? x.reduce((a, b) => a + b, 0) / x.length : null; };
 
   // colores del tema activo (los gráficos se vuelven a dibujar al cambiar de tema)
   function paleta() {
@@ -101,7 +105,7 @@
     $("cap-agentes").textContent = `${nivel === "g" ? "Grupos empresariales" : "Agentes"} por ${VARIABLE[met]} en los últimos ${S.periodo} meses (GWh y participación)`;
     $("concentracion").innerHTML = [
       ["Total del periodo", G.fmt(total, 0), "GWh", act ? `Solo actividad de ${act.toLowerCase()}` : "Todas las actividades"],
-      ["Índice HHI por grupo empresarial", G.fmt(hhi, 0), "", hhi > 2500 ? "Mercado muy concentrado (más de 2.500)" : hhi > 1500 ? "Concentración moderada (1.500 a 2.500)" : "Concentración baja (menos de 1.500)"],
+      ["Índice HHI por grupo empresarial", G.fmt(hhi, 0), "", "Suma de los cuadrados de las participaciones (0 a 10.000)"],
       ["Participación de los 3 mayores grupos", G.fmt(cr3, 1), "%", `${filas.length} ${nivel === "g" ? "grupos" : "agentes"} con ${VARIABLE[met]} en el periodo`],
     ].map(([t, v, u, p]) => `<div><dt>${t}</dt><dd>${v}<small>${u}</small></dd><p>${p}</p></div>`).join("");
     const lider = filas[0];
@@ -109,6 +113,61 @@
       ? `En los últimos ${S.periodo} meses, los 3 mayores grupos empresariales concentran ${G.fmt(cr3, 0)}% de las ${VARIABLE[met]}` +
         ` (HHI ${G.fmt(hhi, 0)}); ${lider.n} lidera con ${G.fmt(lider.part, 1)}%.`
       : "No hay datos para la selección.";
+  }
+
+  // ---------------- tablas con filtros
+  function opcionesTec(sel, lista) {
+    if (sel.dataset.listo) return;
+    [...new Set(lista.map((p) => p.tec))].sort().forEach((t) => { const o = document.createElement("option"); o.value = o.textContent = t; sel.appendChild(o); });
+    sel.dataset.listo = "1";
+  }
+  const coincide = (p, q) => !q || p.n.toLowerCase().includes(q) || (p.ag || "").toLowerCase().includes(q) || p.c.toLowerCase().includes(q);
+
+  function tablaSeguridad() {
+    const pl = (D.seguridad && D.seguridad.plantas) || [];
+    opcionesTec($("fs-tec"), pl);
+    const tec = $("fs-tec").value, q = $("fs-buscar").value.trim().toLowerCase();
+    const filas = pl.filter((p) => (!tec || p.tec === tec) && coincide(p, q)).map((p) => ({ c: p.c, n: p.n, ag: p.ag, tec: p.tec, gwh: suma(p.gwh) }))
+      .filter((p) => p.gwh > 0);
+    const total = filas.reduce((a, b) => a + b.gwh, 0);
+    filas.forEach((f) => (f.part = total ? (f.gwh / total) * 100 : 0));
+    $("cap-seguridad").textContent = `Generación de seguridad por planta en los últimos ${S.periodo} meses: ${G.fmt(total, 1)} GWh en ${filas.length} plantas`;
+    G.tabla($("t-seguridad"), [
+      { k: "n", t: "Planta" }, { k: "ag", t: "Agente" }, { k: "tec", t: "Tecnología" },
+      { k: "gwh", t: "Generación de seguridad (GWh)", num: true, dec: 1 }, { k: "part", t: "Participación (%)", num: true, dec: 1 }],
+      filas, { vacio: pl.length ? "Ninguna planta coincide con los filtros." : "Este dato aparecerá con la próxima actualización." });
+  }
+
+  function tablaDisponibilidad() {
+    const pl = (D.disponibilidad && D.disponibilidad.plantas) || [];
+    opcionesTec($("fd-tec"), pl);
+    const tec = $("fd-tec").value, q = $("fd-buscar").value.trim().toLowerCase();
+    const filas = pl.filter((p) => (!tec || p.tec === tec) && coincide(p, q)).map((p) => {
+      const d = prom(p.disp);
+      return { c: p.c, n: p.n, ag: p.ag, tec: p.tec, cap: p.cap, disp: d, pct: d !== null && p.cap ? (d / p.cap) * 100 : null, gen: suma(p.gen) };
+    });
+    const fc = D.disponibilidad && D.disponibilidad.cap_fecha;
+    $("cap-disp").textContent = `Disponibilidad por planta, promedio de los últimos ${S.periodo} meses (${filas.length} plantas)`;
+    G.tabla($("t-disponibilidad"), [
+      { k: "n", t: "Planta" }, { k: "ag", t: "Agente" }, { k: "tec", t: "Tecnología" },
+      { k: "cap", t: `Capacidad efectiva neta${fc ? " al " + fc : ""} (MW)`, num: true, dec: 1 },
+      { k: "disp", t: "Disponibilidad real promedio (MW)", num: true, dec: 1 },
+      { k: "pct", t: "Disponibilidad ÷ capacidad (%)", num: true, dec: 1 },
+      { k: "gen", t: "Generación real (GWh)", num: true, dec: 1 }],
+      filas, { orden: { k: "cap", desc: true }, elegida: S.planta, alElegir: (f) => { S.planta = f.c; tablaDisponibilidad(); plantaElegida(); },
+               vacio: pl.length ? "Ninguna planta coincide con los filtros." : "Este dato aparecerá con la próxima actualización." });
+    if (!S.planta && filas.length) { S.planta = [...filas].sort((a, b) => (b.cap || 0) - (a.cap || 0))[0].c; }
+    plantaElegida();
+  }
+
+  function plantaElegida() {
+    const pl = ((D.disponibilidad && D.disponibilidad.plantas) || []).find((p) => p.c === S.planta);
+    const C = paleta();
+    if (!pl) { G.vacio($("g-disp-planta"), "Elija una planta en la tabla."); return; }
+    $("cap-disp-planta").textContent = `Disponibilidad real de ${pl.n} (${pl.ag}, ${pl.tec.toLowerCase()}) en MW`;
+    G.dibujar($("g-disp-planta"), { x: M(D.disponibilidad.x), dec: 1, suf: " MW", series: [
+      B("Disponibilidad real promedio", M(pl.disp), C.azul),
+      L("Capacidad efectiva neta (dato más reciente)", M(pl.disp).map(() => pl.cap), C.navy, { dash: true, grosor: 1.5 })] });
   }
 
   // ---------------- gráficos
@@ -127,9 +186,12 @@
       A("Volumen útil de los embalses (%)", em.actual, C.celeste, { grosor: 2 }),
       L("Precio de bolsa ($/kWh, eje derecho)", em.x.map((f) => pDia[f] ?? null), C.navy, { eje: 2, grosor: 2 })] });
 
+    const esc = D.escasez || { nombres: { PrecEsca: "Precio de escasez" }, diario: { PrecEsca: D.precio.diario.escasez } };
+    const escD = corteDiario(Object.assign({ x: D.precio.diario.x }, esc.diario), Object.keys(esc.nombres));
+    const cv = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
     G.dibujar($("g-precio-diario"), { x: pd.x, fechas: true, cero: false, dec: 1, suf: " $/kWh", series: [
-      L("Precio de bolsa", pd.bolsa, C.azul, { grosor: 2 }), L("Máximo horario", pd.max_h, C.claro, { grosor: 1 }),
-      L("Precio de escasez", pd.escasez, C.rojo, { dash: true, grosor: 1.3 })] });
+      L("Precio de bolsa", pd.bolsa, C.azul, { grosor: 2.2 }), L("Máximo horario", pd.max_h, C.claro, { grosor: 1 }),
+      ...Object.entries(esc.nombres).map(([m, n]) => L(n, escD[m], cv(ESC_COLOR[m] || "--gris-suave"), { dash: true, grosor: 1.3 }))] });
     const pm = D.precio.mensual;
     G.dibujar($("g-precio-mensual"), { x: M(pm.x), dec: 1, suf: " $/kWh", series: [
       B("Este periodo", M(pm.actual), C.azul), B("Año anterior", M(pm.anterior), C.claro)] });
@@ -153,6 +215,17 @@
     G.dibujar($("g-aportes"), { x: M(ap.x), dec: 0, suf: " GWh", dec2: 0, suf2: "%", series: [
       B("Aportes", M(ap.aportes), C.azul), B("Media histórica", M(ap.media), C.claro), L("% de la media", M(ap.pct), C.navy, { eje: 2 })] });
 
+    const dr = D.demanda_real;
+    if (dr) {
+      if (S.vistadem === "diaria") {
+        const dd = corteDiario({ x: dr.diario.x, v: dr.diario.v }, ["v"]);
+        G.dibujar($("g-demanda-real"), { x: dd.x, fechas: true, cero: false, dec: 1, suf: " GWh", series: [L("Demanda real diaria", dd.v, C.azul, { grosor: 1.8 })] });
+      } else {
+        G.dibujar($("g-demanda-real"), { x: M(dr.x), apiladas: true, dec: 0, suf: " GWh", series: [
+          B("Mercado regulado", M(dr.regulada), C.azul), B("Mercado no regulado", M(dr.no_regulada), C.celeste),
+          L("Total del año anterior", M(dr.anterior), C.navy, { dash: true, grosor: 1.5 })] });
+      }
+    } else G.vacio($("g-demanda-real"), "Este dato aparecerá con la próxima actualización.");
     const dm = D.demanda;
     G.dibujar($("g-demanda"), { x: M(dm.x), dec: 0, suf: " GWh", dec2: 1, suf2: "%", series: [
       B("Este periodo", M(dm.actual), C.azul), B("Año anterior", M(dm.anterior), C.claro), L("Variación anual", M(dm.var), C.navy, { eje: 2 })] });
@@ -161,16 +234,37 @@
       L("Real", u.real.slice(iu), C.azul, { grosor: 2.8 }), L("UPME escenario bajo", u.bajo.slice(iu), C.gris, { dash: true, grosor: 1.2 }),
       L("UPME escenario medio", u.medio.slice(iu), C.navy, { dash: true, grosor: 1.5 }), L("UPME escenario alto", u.alto.slice(iu), C.celeste, { dash: true, grosor: 1.2 })] });
 
-    // generación por fuente, en GWh o en % del mes
-    const g = D.generacion, fuentes = Object.keys(g.fuentes), xg = M(g.x);
-    const totMes = xg.map((_, i) => fuentes.reduce((s, f) => s + (M(g.fuentes[f])[i] || 0), 0));
+    // generación real vs ideal y generación de seguridad
+    const sg = D.seguridad;
+    if (sg) {
+      G.dibujar($("g-seguridad"), { x: M(sg.x), dec: 0, suf: " GWh", dec2: 2, suf2: "%", series: [
+        B("Generación real", M(sg.real), C.azul), B("Generación ideal", M(sg.ideal), C.claro),
+        L("Generación de seguridad (% de la real, eje derecho)", M(sg.pct), C.rojo, { eje: 2, grosor: 2 })] });
+    } else G.vacio($("g-seguridad"), "Este dato aparecerá con la próxima actualización.");
+    tablaSeguridad();
+
+    // generación real por tecnología o por fuente, en GWh o en % del mes
+    const grupoSeries = S.agrupa === "tec" && D.tecnologias ? D.tecnologias.series : D.generacion.fuentes;
+    const colorDe = (k) => (S.agrupa === "tec" && D.tecnologias ? cv(TEC_COLOR[k] || "--gris-suave") : C.fuente[k] || C.gris);
+    const claves = Object.keys(grupoSeries), xg = M(D.generacion.x);
+    const totMes = xg.map((_, i) => claves.reduce((a, k) => a + (M(grupoSeries[k])[i] || 0), 0));
     const pct = S.unidad === "pct";
+    $("cap-matriz").textContent = `Generación real mensual por ${S.agrupa === "tec" ? "tecnología" : "fuente"} (${pct ? "% del mes" : "GWh"})`;
+    $("cap-participacion").textContent = `Participación por ${S.agrupa === "tec" ? "tecnología" : "fuente"} en los últimos ${S.periodo} meses`;
     G.dibujar($("g-matriz"), { x: xg, apiladas: true, dec: pct ? 1 : 0, suf: pct ? "%" : " GWh", sufEje1: pct ? "%" : "",
-      series: fuentes.map((f) => B(f, M(g.fuentes[f]).map((v, i) => (pct ? (totMes[i] ? ((v || 0) / totMes[i]) * 100 : null) : v)), C.fuente[f] || C.gris)) });
-    const totF = Object.fromEntries(fuentes.map((f) => [f, M(g.fuentes[f]).reduce((s, v) => s + (v || 0), 0)]));
-    const tot = Object.values(totF).reduce((a, b) => a + b, 0);
-    G.horizontal($("g-participacion"), fuentes.map((f) => ({ nombre: f, valor: tot ? (totF[f] / tot) * 100 : 0, color: C.fuente[f] }))
+      series: claves.map((k) => B(k, M(grupoSeries[k]).map((v, i) => (pct ? (totMes[i] ? ((v || 0) / totMes[i]) * 100 : null) : v)), colorDe(k))) });
+    const totK = Object.fromEntries(claves.map((k) => [k, suma(grupoSeries[k])]));
+    const tot = Object.values(totK).reduce((a, b) => a + b, 0);
+    G.horizontal($("g-participacion"), claves.map((k) => ({ nombre: k, valor: tot ? (totK[k] / tot) * 100 : 0, color: colorDe(k) }))
       .sort((a, b) => b.valor - a.valor), { dec: 1, suf: "%", max: 100 });
+
+    // disponibilidad
+    const dp = D.disponibilidad;
+    if (dp) {
+      G.dibujar($("g-disp-tec"), { x: M(dp.x), apiladas: true, dec: 0, suf: " MW",
+        series: Object.entries(dp.tecnologias).map(([t, v]) => B(t, M(v), cv(TEC_COLOR[t] || "--gris-suave"))) });
+    } else G.vacio($("g-disp-tec"), "Este dato aparecerá con la próxima actualización.");
+    tablaDisponibilidad();
 
     agentes(C);
 
@@ -182,16 +276,23 @@
       B("Ventas en contratos", M(c.ventas), C.azul), B("Demanda comercial", M(c.demanda), C.claro),
       L("Demanda cubierta con contratos (%, eje derecho)", M(c.cobertura), C.navy, { eje: 2 })] });
 
+    const rt = D.rest_tarifa;
+    if (rt) {
+      G.dibujar($("g-rest-tarifa"), { x: M(rt.x), dec: 1, suf: " $/kWh", dec2: 1, suf2: " $/kWh", series: [
+        B("Restricciones aliviadas por kWh", M(rt.aliviadas), C.azul), B("Restricciones sin alivio por kWh", M(rt.sin_alivio), C.claro),
+        L("Precio de bolsa (eje derecho)", M(rt.bolsa), C.navy, { eje: 2, grosor: 2.2 })] });
+    } else G.vacio($("g-rest-tarifa"), "Este dato aparecerá con la próxima actualización.");
     const r = D.restricciones;
     G.dibujar($("g-cargos"), { x: M(r.x), apiladas: true, dec: 1, suf: " mil millones COP", series: [
       B("Restricciones aliviadas", M(r.rest), C.azul), B("Desviaciones", M(r.desv), C.celeste), B("AGC", M(r.agc), C.navy)] });
-    G.dibujar($("g-unitario"), { x: M(r.x), dec: 2, suf: " $/kWh", series: [B("Costo de restricciones por kWh", M(r.unitario), C.azul)] });
   }
 
   // ---------------- controles
   function marcarPeriodo() {
     document.querySelectorAll("[data-periodo]").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.periodo === S.periodo)));
     document.querySelectorAll("[data-unidad]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.unidad === S.unidad)));
+    document.querySelectorAll("[data-agrupa]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.agrupa === S.agrupa)));
+    document.querySelectorAll("[data-vistadem]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.vistadem === S.vistadem)));
   }
   function marcarTema() {
     const oscuro = document.documentElement.dataset.tema === "oscuro";
@@ -206,6 +307,10 @@
     document.querySelectorAll("[data-unidad]").forEach((b) => b.addEventListener("click", () => {
       S.unidad = b.dataset.unidad; marcarPeriodo(); graficos();
     }));
+    [["agrupa", "agrupa"], ["vistadem", "vistadem"]].forEach(([attr, k]) => document.querySelectorAll(`[data-${attr}]`).forEach((b) =>
+      b.addEventListener("click", () => { S[k] = b.dataset[attr]; marcarPeriodo(); graficos(); })));
+    ["fs-tec", "fs-buscar"].forEach((id) => $(id).addEventListener("input", () => D && tablaSeguridad()));
+    ["fd-tec", "fd-buscar"].forEach((id) => $(id).addEventListener("input", () => D && tablaDisponibilidad()));
     $("tema").addEventListener("click", () => {
       const t = document.documentElement.dataset.tema === "oscuro" ? "claro" : "oscuro";
       document.documentElement.dataset.tema = t; guardar("mem-tema", t); marcarTema(); if (D) graficos();

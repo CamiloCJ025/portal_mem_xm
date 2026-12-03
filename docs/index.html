@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mercado de Energía Mayorista de Colombia | Seguimiento del mercado</title>
-<meta name="description" content="Precio de bolsa, hidrología, demanda, generación, agentes y transacciones del Mercado de Energía Mayorista de Colombia con datos de XM, actualizados cada día.">
+<meta name="description" content="Precio de bolsa, escasez, hidrología, demanda, generación, disponibilidad, agentes y restricciones del Mercado de Energía Mayorista de Colombia con datos de XM, actualizados cada día.">
 <script>
   (function () { // tema antes de pintar: elección guardada o la del sistema
     var t = null; try { t = localStorage.getItem("mem-tema"); } catch (e) {}
@@ -24,7 +24,7 @@
   <div class="marco encabezado__fila">
     <a class="sitio" href="#inicio">Mercado de Energía Mayorista</a>
     <div class="controles">
-      <div class="segmentado" role="group" aria-label="Periodo de los gráficos">
+      <div class="segmentado" role="group" aria-label="Periodo de los gráficos y tablas">
         <span class="segmentado__rotulo">Periodo</span>
         <button type="button" data-periodo="3">3 meses</button>
         <button type="button" data-periodo="6">6 meses</button>
@@ -40,6 +40,7 @@
       <li><a href="#hidrologia">Hidrología</a></li>
       <li><a href="#demanda">Demanda</a></li>
       <li><a href="#generacion">Generación</a></li>
+      <li><a href="#disponibilidad">Disponibilidad</a></li>
       <li><a href="#agentes">Agentes</a></li>
       <li><a href="#transacciones">Transacciones</a></li>
       <li><a href="#restricciones">Restricciones</a></li>
@@ -72,11 +73,12 @@
     <div class="marco">
       <h2>Precio de bolsa</h2>
       <p class="hallazgo" data-titular="precio"></p>
+      <p class="hallazgo hallazgo--menor hallazgo--pegado" data-titular="escasez"></p>
       <div class="rejilla rejilla--lateral">
         <figure class="grafico">
-          <div class="grafico__cabeza"><figcaption>Precio de bolsa diario ($/kWh)</figcaption><button type="button" class="enlace" data-csv="g-precio-diario">Descargar CSV</button></div>
+          <div class="grafico__cabeza"><figcaption>Precio de bolsa diario y precios de escasez ($/kWh)</figcaption><button type="button" class="enlace" data-csv="g-precio-diario">Descargar CSV</button></div>
           <div id="g-precio-diario" class="lienzo"></div>
-          <p class="fuente">Fuente: XM Sinergox: PrecBolsNaci (promedio y máximo horario) y PrecEsca.</p>
+          <p class="fuente">Fuente: XM Sinergox: PrecBolsNaci (promedio y máximo horario) y los seis precios de escasez publicados: PrecEsca, PrecEscaAct, PrecEscaMarg, PrecEscaPon, PrecEscaSup y PrecEscaInf.</p>
         </figure>
         <dl class="cifras" id="kpis-precio"></dl>
       </div>
@@ -151,17 +153,23 @@
   <section id="demanda" class="seccion">
     <div class="marco">
       <h2>Demanda</h2>
-      <p class="hallazgo" data-titular="demanda"></p>
+      <p class="hallazgo" data-titular="demanda_real"></p>
+      <figure class="grafico">
+          <div class="grafico__cabeza"><figcaption>Demanda real del sistema por tipo de mercado (GWh)</figcaption><div class="segmentado segmentado--chico" role="group" aria-label="Vista"><button type="button" data-vistadem="mensual">Mensual</button><button type="button" data-vistadem="diaria">Diaria</button></div><button type="button" class="enlace" data-csv="g-demanda-real">Descargar CSV</button></div>
+          <div id="g-demanda-real" class="lienzo"></div>
+          <p class="fuente">Fuente: XM Sinergox: DemaReal, DemaRealReg y DemaRealNoReg (demanda de usuarios regulados y no regulados del SIN, sin alumbrado público).</p>
+        </figure>
+      <p class="hallazgo hallazgo--menor" data-titular="demanda"></p>
       <div class="rejilla rejilla--dos">
         <figure class="grafico">
-          <div class="grafico__cabeza"><figcaption>Demanda del SIN (GWh) y variación anual (%)</figcaption><button type="button" class="enlace" data-csv="g-demanda">Descargar CSV</button></div>
+          <div class="grafico__cabeza"><figcaption>Demanda de energía del SIN (GWh) y variación anual (%)</figcaption><button type="button" class="enlace" data-csv="g-demanda">Descargar CSV</button></div>
           <div id="g-demanda" class="lienzo"></div>
-          <p class="fuente">Fuente: XM Sinergox: DemaSIN.</p>
+          <p class="fuente">Fuente: XM Sinergox: DemaSIN (demanda de energía del SIN calculada con la generación neta).</p>
         </figure>
         <figure class="grafico">
-          <div class="grafico__cabeza"><figcaption>Demanda real frente a la proyección de la UPME (GWh por mes)</figcaption><button type="button" class="enlace" data-csv="g-upme">Descargar CSV</button></div>
+          <div class="grafico__cabeza"><figcaption>Proyección de demanda de la UPME frente a la demanda real del SIN (GWh por mes)</figcaption><button type="button" class="enlace" data-csv="g-upme">Descargar CSV</button></div>
           <div id="g-upme" class="lienzo"></div>
-          <p class="fuente">Fuente: XM Sinergox: DemaSIN y EscDemUPMEBajo, EscDemUPMEMedio, EscDemUPMEAlto.</p>
+          <p class="fuente">Fuente: XM Sinergox: DemaSIN y EscDemUPMEBajo, EscDemUPMEMedio, EscDemUPMEAlto (proyección de demanda de energía de la UPME).</p>
         </figure>
       </div>
     </div>
@@ -170,15 +178,30 @@
   <section id="generacion" class="seccion">
     <div class="marco">
       <h2>Generación</h2>
-      <p class="hallazgo" data-titular="generacion"></p>
+      <p class="hallazgo" data-titular="seguridad"></p>
+      <figure class="grafico">
+          <div class="grafico__cabeza"><figcaption>Generación real frente a generación ideal (GWh) y participación de la generación de seguridad (%)</figcaption><button type="button" class="enlace" data-csv="g-seguridad">Descargar CSV</button></div>
+          <div id="g-seguridad" class="lienzo"></div>
+          <p class="fuente">Fuente: XM Sinergox: Gene y GeneIdea por sistema; GeneSeguridad por recurso sumada para el sistema. Porcentaje = GeneSeguridad ÷ Gene.</p>
+        </figure>
+      <figure class="grafico">
+        <div class="grafico__cabeza"><figcaption id="cap-seguridad">Generación de seguridad por planta en el periodo (GWh)</figcaption><button type="button" class="enlace" data-csv="t-seguridad">Descargar CSV</button></div>
+        <form class="filtros filtros--compacto" onsubmit="return false">
+          <label>Tecnología<select id="fs-tec"><option value="">Todas</option></select></label>
+          <label class="filtros__buscar">Buscar planta o agente<input type="search" id="fs-buscar" placeholder="Nombre de la planta o del agente" autocomplete="off"></label>
+        </form>
+        <div id="t-seguridad" class="tabla"></div>
+        <p class="fuente">Fuente: XM Sinergox: GeneSeguridad por recurso; nombre, agente y tecnología según ListadoRecursos y ListadoAgentes.</p>
+      </figure>
+      <p class="hallazgo hallazgo--menor" data-titular="tecnologia"></p>
       <div class="rejilla rejilla--lateral">
         <figure class="grafico">
-          <div class="grafico__cabeza"><figcaption>Generación mensual por fuente</figcaption><div class="segmentado segmentado--chico" role="group" aria-label="Unidad"><button type="button" data-unidad="gwh">GWh</button><button type="button" data-unidad="pct">%</button></div><button type="button" class="enlace" data-csv="g-matriz">Descargar CSV</button></div>
+          <div class="grafico__cabeza"><figcaption id="cap-matriz">Generación real mensual</figcaption><div class="segmentado segmentado--chico" role="group" aria-label="Agrupar por"><button type="button" data-agrupa="tec">Tecnología</button><button type="button" data-agrupa="fuente">Fuente</button></div><div class="segmentado segmentado--chico" role="group" aria-label="Unidad"><button type="button" data-unidad="gwh">GWh</button><button type="button" data-unidad="pct">%</button></div><button type="button" class="enlace" data-csv="g-matriz">Descargar CSV</button></div>
           <div id="g-matriz" class="lienzo"></div>
           <p class="fuente">Fuente: XM Sinergox: Gene por recurso; tecnología y combustible según ListadoRecursos.</p>
         </figure>
         <figure class="grafico">
-          <div class="grafico__cabeza"><figcaption>Participación por fuente en el periodo</figcaption><button type="button" class="enlace" data-csv="g-participacion">Descargar CSV</button></div>
+          <div class="grafico__cabeza"><figcaption id="cap-participacion">Participación en el periodo</figcaption><button type="button" class="enlace" data-csv="g-participacion">Descargar CSV</button></div>
           <div id="g-participacion" class="barras-h"></div>
           <p class="fuente">Fuente: XM Sinergox: Gene por recurso en el periodo elegido.</p>
         </figure>
@@ -186,10 +209,37 @@
     </div>
   </section>
 
+  <section id="disponibilidad" class="seccion">
+    <div class="marco">
+      <h2>Disponibilidad</h2>
+      <p class="hallazgo" data-titular="disponibilidad"></p>
+      <figure class="grafico">
+          <div class="grafico__cabeza"><figcaption>Disponibilidad real promedio por tecnología (MW)</figcaption><button type="button" class="enlace" data-csv="g-disp-tec">Descargar CSV</button></div>
+          <div id="g-disp-tec" class="lienzo"></div>
+          <p class="fuente">Fuente: XM Sinergox: DispoReal por recurso (promedio de las horas reportadas), sumada por tecnología según ListadoRecursos.</p>
+        </figure>
+      <figure class="grafico">
+        <div class="grafico__cabeza"><figcaption id="cap-disp">Disponibilidad por planta en el periodo</figcaption><button type="button" class="enlace" data-csv="t-disponibilidad">Descargar CSV</button></div>
+        <form class="filtros filtros--compacto" onsubmit="return false">
+          <label>Tecnología<select id="fd-tec"><option value="">Todas</option></select></label>
+          <label class="filtros__buscar">Buscar planta o agente<input type="search" id="fd-buscar" placeholder="Nombre de la planta o del agente" autocomplete="off"></label>
+        </form>
+        <p class="ayuda">Elija una planta en la tabla para ver su evolución mensual. Clic en un encabezado para ordenar.</p>
+        <div id="t-disponibilidad" class="tabla tabla--alta"></div>
+        <p class="fuente">Fuente: XM Sinergox: DispoReal y CapEfecNeta por recurso, Gene por recurso; nombre, agente y tecnología según ListadoRecursos y ListadoAgentes.</p>
+      </figure>
+      <figure class="grafico">
+          <div class="grafico__cabeza"><figcaption id="cap-disp-planta">Disponibilidad real de la planta elegida (MW)</figcaption><button type="button" class="enlace" data-csv="g-disp-planta">Descargar CSV</button></div>
+          <div id="g-disp-planta" class="lienzo"></div>
+          <p class="fuente">Fuente: XM Sinergox: DispoReal y CapEfecNeta del recurso elegido.</p>
+        </figure>
+    </div>
+  </section>
+
   <section id="agentes" class="seccion">
     <div class="marco">
       <h2>Agentes</h2>
-      <p class="hallazgo" id="hallazgo-agentes" data-titular="generadores"></p>
+      <p class="hallazgo" id="hallazgo-agentes"></p>
       <form class="filtros" id="filtros-agentes" onsubmit="return false">
         <label>Variable
           <select id="f-metrica">
@@ -256,19 +306,18 @@
   <section id="restricciones" class="seccion">
     <div class="marco">
       <h2>Restricciones y servicios complementarios</h2>
-      <p class="hallazgo" data-titular="restricciones"></p>
-      <div class="rejilla rejilla--dos">
-        <figure class="grafico">
+      <p class="hallazgo" data-titular="rest_tarifa"></p>
+      <figure class="grafico">
+          <div class="grafico__cabeza"><figcaption>Precio de bolsa frente a restricciones por kWh de demanda comercial ($/kWh)</figcaption><button type="button" class="enlace" data-csv="g-rest-tarifa">Descargar CSV</button></div>
+          <div id="g-rest-tarifa" class="lienzo"></div>
+          <p class="fuente">Fuente: XM Sinergox: PrecBolsNaci, RestAliv, RestSinAliv y DemaCome. Restricciones por kWh = valor mensual de RestAliv (o RestSinAliv) ÷ demanda comercial del mes. Es un cálculo con datos de XM; la API no publica la componente tarifaria de restricciones de cada comercializador.</p>
+        </figure>
+      <p class="hallazgo hallazgo--menor" data-titular="restricciones"></p>
+      <figure class="grafico">
           <div class="grafico__cabeza"><figcaption>Restricciones aliviadas, desviaciones y AGC (miles de millones de COP)</figcaption><button type="button" class="enlace" data-csv="g-cargos">Descargar CSV</button></div>
           <div id="g-cargos" class="lienzo"></div>
           <p class="fuente">Fuente: XM Sinergox: RestAliv, DesvMoneda y RespComerAGC.</p>
         </figure>
-        <figure class="grafico">
-          <div class="grafico__cabeza"><figcaption>Costo de restricciones por kWh de demanda comercial ($/kWh)</figcaption><button type="button" class="enlace" data-csv="g-unitario">Descargar CSV</button></div>
-          <div id="g-unitario" class="lienzo"></div>
-          <p class="fuente">Fuente: XM Sinergox: RestAliv dividido por DemaCome.</p>
-        </figure>
-      </div>
     </div>
   </section>
 
@@ -276,11 +325,15 @@
     <div class="marco">
       <h2>Metodología</h2>
       <dl class="metodo">
-        <dt>Fuente</dt><dd>API pública de XM: Sinergox (servapibi.xm.com.co) y SIMEM (simem.co), sin credenciales. Los datos se descargan cada día de forma automática.</dd>
-        <dt>Periodo</dt><dd>Hasta 12 meses con transacciones publicadas, comparados con los mismos meses del año anterior. El filtro de periodo recorta los gráficos y el explorador de agentes; los indicadores del tablero corresponden siempre al último mes publicado.</dd>
-        <dt>Precio de bolsa</dt><dd>Promedio aritmético de los precios horarios (PrecBolsNaci).</dd>
+        <dt>Fuente</dt><dd>API pública de XM: Sinergox (servapibi.xm.com.co) y SIMEM (simem.co), sin credenciales. Los datos se descargan cada día de forma automática y debajo de cada gráfico se indica la métrica usada.</dd>
+        <dt>Periodo</dt><dd>Hasta 12 meses con transacciones publicadas, comparados con los mismos meses del año anterior. El filtro de periodo recorta gráficos, tablas y el explorador de agentes; los indicadores del tablero corresponden siempre al último mes publicado.</dd>
+        <dt>Precio de bolsa</dt><dd>Promedio aritmético de los precios horarios (PrecBolsNaci). Los precios de escasez son las seis métricas diarias que publica XM.</dd>
         <dt>Hidrología</dt><dd>Volumen útil del SIN (PorcVoluUtilDiar) y aportes hídricos frente a la media histórica. La condición del sistema es la que publica SIMEM según el Estatuto de Riesgo de Desabastecimiento (conjunto ebc2d1).</dd>
-        <dt>Agentes</dt><dd>Por código SIC, es decir, por negocio de cada empresa, o por grupo empresarial (tres primeras letras del código). HHI: suma de los cuadrados de las participaciones.</dd>
+        <dt>Demanda</dt><dd>Demanda real (DemaReal): usuarios regulados y no regulados del SIN, sin alumbrado público. Demanda del SIN (DemaSIN): calculada con la generación neta, es la que se compara con la proyección de la UPME.</dd>
+        <dt>Generación de seguridad</dt><dd>Suma de GeneSeguridad de todos los recursos; su porcentaje se calcula sobre la generación real del sistema (Gene).</dd>
+        <dt>Disponibilidad</dt><dd>DispoReal por recurso, promedio de las horas reportadas en cada mes, en MW. Disponibilidad sobre capacidad = DispoReal ÷ CapEfecNeta más reciente del recurso.</dd>
+        <dt>Restricciones por kWh</dt><dd>RestAliv (o RestSinAliv) del mes ÷ demanda comercial (DemaCome) del mes. Es un cálculo con datos de XM, no la componente tarifaria que aplica cada comercializador.</dd>
+        <dt>Agentes</dt><dd>Por código SIC o por grupo empresarial (tres primeras letras del código). HHI: suma de los cuadrados de las participaciones en porcentaje.</dd>
         <dt>Cobertura</dt><dd>100% menos las compras en bolsa de los comercializadores sobre la demanda comercial.</dd>
       </dl>
       <p class="descarga">Todos los datos de esta página están en <a href="data/mem.json">data/mem.json</a>.</p>

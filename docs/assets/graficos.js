@@ -61,7 +61,7 @@
            dec, dec2, suf, suf2, sufEje1, sufEje2, apiladas, fechas, cero, sinLeyenda } */
   function dibujar(cont, o) {
     cont._o = o;
-    cont._items = null;
+    cont._items = null; cont._tabla = null;
     cont._ocultas = cont._ocultas || new Set();
     cont.innerHTML = "";
     const todas = o.series.flatMap((s) => s.v).filter((v) => v !== null && v !== undefined);
@@ -197,7 +197,7 @@
 
   function horizontal(cont, items, o = {}) {
     cont._items = items;
-    cont._o = null;
+    cont._o = null; cont._tabla = null;
     cont.innerHTML = "";
     if (!items || !items.length) return vacio(cont, o.vacio);
     const max = o.max || Math.max(...items.map((d) => d.valor || 0)) || 1;
@@ -218,6 +218,56 @@
     });
   }
 
+  /* Tabla ordenable: cols = [{k, t, dec, num, suf}], filas = [{...}]. Clic en el encabezado para ordenar;
+     o.alElegir(fila) se llama al hacer clic en una fila. */
+  function tabla(cont, cols, filas, o = {}) {
+    cont._tabla = { cols, filas };
+    cont._o = null; cont._items = null;
+    cont._orden = cont._orden || o.orden || { k: cols.find((c) => c.num)?.k, desc: true };
+    const pinta = () => {
+      const { k, desc } = cont._orden;
+      const orden = [...filas].sort((a, b) => {
+        const x = a[k], y = b[k];
+        if (x === y) return 0;
+        if (x === null || x === undefined) return 1;
+        if (y === null || y === undefined) return -1;
+        return (typeof x === "number" ? x - y : String(x).localeCompare(String(y), "es")) * (desc ? -1 : 1);
+      });
+      cont.innerHTML = "";
+      if (!orden.length) return vacio(cont, o.vacio);
+      const t = document.createElement("table");
+      const cab = cols.map((c) => {
+        const s = c.k === k ? (desc ? "descending" : "ascending") : "none";
+        return `<th scope="col" aria-sort="${s}" class="${c.num ? "num" : ""}"><button type="button" data-k="${c.k}">${c.t}${c.k === k ? (desc ? " ↓" : " ↑") : ""}</button></th>`;
+      }).join("");
+      t.innerHTML = `<thead><tr>${cab}</tr></thead>`;
+      const tb = document.createElement("tbody");
+      orden.slice(0, o.max || 500).forEach((f) => {
+        const tr = document.createElement("tr");
+        if (o.alElegir) { tr.tabIndex = 0; tr.className = "elegible"; if (o.elegida && o.elegida === f.c) tr.setAttribute("aria-selected", "true"); }
+        cols.forEach((c) => {
+          const td = document.createElement("td");
+          if (c.num) td.className = "num";
+          td.textContent = c.num ? (f[c.k] === null || f[c.k] === undefined ? "–" : fmt(f[c.k], c.dec ?? 0, c.suf || "")) : (f[c.k] ?? "");
+          tr.appendChild(td);
+        });
+        if (o.alElegir) {
+          tr.addEventListener("click", () => o.alElegir(f));
+          tr.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); o.alElegir(f); } });
+        }
+        tb.appendChild(tr);
+      });
+      t.appendChild(tb);
+      cont.appendChild(t);
+      t.querySelectorAll("th button").forEach((b) => b.addEventListener("click", () => {
+        const kk = b.dataset.k;
+        cont._orden = { k: kk, desc: cont._orden.k === kk ? !cont._orden.desc : !!cols.find((c) => c.k === kk).num };
+        pinta();
+      }));
+    };
+    pinta();
+  }
+
   /* CSV de lo que se ve (series visibles y periodo elegido); separador ';' y coma decimal para Excel en español */
   function csv(cont, nombre) {
     const q = (t) => `"${String(t ?? "").replace(/"/g, '""')}"`;
@@ -227,6 +277,10 @@
       const o = cont._o, vis = o.series.filter((s) => !cont._ocultas.has(s.n));
       filas.push([q(o.fechas ? "Fecha" : "Mes"), ...vis.map((s) => q(s.n))].join(";"));
       o.x.forEach((xx, i) => filas.push([q(xx), ...vis.map((s) => num(s.v[i]))].join(";")));
+    } else if (cont._tabla) {
+      const { cols, filas: fs } = cont._tabla;
+      filas.push(cols.map((c) => q(c.t)).join(";"));
+      fs.forEach((f) => filas.push(cols.map((c) => (c.num ? num(f[c.k]) : q(f[c.k]))).join(";")));
     } else if (cont._items) {
       filas.push([q("Nombre"), q("Valor")].join(";"));
       cont._items.forEach((d) => filas.push([q(d.nombre), num(d.valor)].join(";")));
@@ -239,5 +293,5 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
 
-  window.G = { dibujar, horizontal, csv, fmt, vacio };
+  window.G = { dibujar, horizontal, tabla, csv, fmt, vacio };
 })();
