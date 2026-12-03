@@ -43,7 +43,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs/data/mem.json
           git diff --cached --quiet || git commit -m "Datos de XM al $(date -u +%F)"
-          git push
+          git pull --rebase origin main && git push
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
