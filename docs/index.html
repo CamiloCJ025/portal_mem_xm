@@ -313,7 +313,7 @@
         <figure class="grafico">
           <div class="grafico__cabeza"><figcaption id="cap-t-seguimiento">Generación térmica diaria por combustible frente a programación, disponibilidad, capacidad, ENFICC y OEF (GWh-día)</figcaption><button type="button" class="enlace" data-csv="g-t-seguimiento">Descargar CSV</button></div>
           <div id="g-t-seguimiento" class="lienzo"></div>
-          <p class="fuente">Fuente: XM Sinergox, por recurso térmico (tipo según ListadoRecursos): Gene, GeneProgDesp, DispoReal, CapEfecNeta, ENFICC y ObligEnerFirme. Disponibilidad y capacidad en GWh-día = MW × 24 h.</p>
+          <p class="fuente">Fuente: XM Sinergox, por recurso térmico despachado centralmente (tipo según ListadoRecursos, con GeneProgDesp): Gene, GeneProgDesp, DispoReal, CapEfecNeta, ENFICC y ObligEnerFirme. Disponibilidad y capacidad en GWh-día = MW × 24 h.</p>
         </figure>
         <div class="rejilla rejilla--dos">
           <figure class="grafico">
@@ -485,7 +485,7 @@
         <dt>Disponibilidad</dt><dd>DispoReal por recurso, promedio de las horas reportadas en cada mes, en MW. La disponibilidad por tecnología es la suma de esos promedios de las plantas que reportan DispoReal (plantas despachadas centralmente). Disponibilidad sobre capacidad = DispoReal ÷ CapEfecNeta más reciente del recurso. Generación promedio en MW = energía del día ÷ 24 h.</dd>
         <dt>Restricciones por kWh</dt><dd>RestAliv (o RestSinAliv) del mes ÷ demanda comercial (DemaCome) del mes. Es un cálculo con datos de XM, no la componente tarifaria que aplica cada comercializador.</dd>
         <dt>Agentes</dt><dd>Por código SIC o agrupados por las tres primeras letras del código SIC. Esa agrupación es una aproximación: no reúne filiales de un mismo grupo empresarial con prefijos distintos. HHI: suma de los cuadrados de las participaciones en porcentaje.</dd>
-        <dt>Seguimiento térmico</dt><dd>Plantas de tipo térmico según ListadoRecursos. Generación en mérito = generación real − generación fuera de mérito (GeneFueraMerito). Una planta "genera" un día si su Gene del día es mayor que cero; los días que XM aún no publica quedan vacíos.</dd>
+        <dt>Seguimiento térmico</dt><dd>Plantas de tipo térmico según ListadoRecursos con generación programada en el despacho (GeneProgDesp) en la ventana, es decir, despachadas centralmente. ENFICC y OEF de un día con menos plantas publicadas que el resto de la ventana se muestran vacías. Generación en mérito = generación real − generación fuera de mérito (GeneFueraMerito). Una planta "genera" un día si su Gene del día es mayor que cero; los días que XM aún no publica quedan vacíos.</dd>
         <dt>Cobertura</dt><dd>100% menos las compras en bolsa de los agentes con actividad de comercialización sobre la demanda comercial.</dd>
         <dt>Detalle de un día</dt><dd>El día elegido se compara con el promedio de los 7 días anteriores; si no hay 7 días previos en la serie, no se muestra referencia. Se muestran cifras, no causas.</dd>
         <dt>Datos incompletos</dt><dd id="incompletos">Si a un mes cerrado le faltan días en la publicación de XM, se muestra sin dato, también en las cifras por agente y en los totales de 12 meses; no se completa ni se estima.</dd>

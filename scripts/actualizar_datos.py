@@ -557,14 +557,19 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
     }
 
     # ---------------- seguimiento diario a la generación térmica despachada centralmente
-    cod_t = set(rec.loc[rec["tec"] == "Térmica", "Code"])
+    # térmicas despachadas centralmente: tipo térmico con generación programada en el despacho (GeneProgDesp) en la ventana
+    cod_t = set(rec.loc[rec["tec"] == "Térmica", "Code"]) & (set(gpd_r["codigo"]) if len(gpd_r) else set())
     dias_t = pd.date_range(pd.Timestamp(t_ini), pd.Timestamp(corte_d), freq="D")
     term = lambda df: df[df["codigo"].isin(cod_t)] if len(df) else df
     gt_, gi_, gp_, gf_, dp_, en_, oe_, ca_ = (term(x) for x in (gen_r, gid_r, gpd_r, gfm_r, disp_r, enf_r, oef_r, cap_t))
-    def dia_sum(df, esc=GWH, dec=1):
+    def dia_sum(df, esc=GWH, dec=1, completo=False):
         if not len(df):
             return [None] * len(dias_t)
-        return [r(v * esc, dec) for v in df.groupby("Date")["valor"].sum(min_count=1).reindex(dias_t).values]
+        g = df.groupby("Date")["valor"].sum(min_count=1).reindex(dias_t)
+        if completo:                     # día con menos recursos publicados que el máximo de la ventana: publicación parcial, sin dato
+            n = df.groupby("Date")["codigo"].nunique().reindex(dias_t)
+            g = g.where(n >= n.max())
+        return [r(v * esc, dec) for v in g.values]
     def dia_n(df):                       # recursos con valor > 0 en el día; vacío si XM no publicó el día
         if not len(df):
             return [None] * len(dias_t)
@@ -586,7 +591,7 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
         "real": real_t, "por_combustible": por_comb, "ideal": dia_sum(gi_, dec=2), "programada": dia_sum(gp_, dec=2),
         "fuera_merito": fm_t, "merito": [r(a - b, 2) if a is not None and b is not None else None for a, b in zip(real_t, fm_t)],
         "disponibilidad": dia_sum(dp_, 24 / 1e6, 1), "capacidad": dia_sum(ca_, 24 / 1e6, 1),
-        "enficc": dia_sum(en_, dec=1), "oef": dia_sum(oe_, dec=1),
+        "enficc": dia_sum(en_, dec=1, completo=True), "oef": dia_sum(oe_, dec=1, completo=True),
         "n_generando": dia_n(gt_), "n_fuera_merito": dia_n(gf_), "n_ideal": dia_n(gi_), "n_disponibles": dia_n(dp_),
         "n_registradas": int(ca_[ca_["valor"] > 0]["codigo"].nunique()) if len(ca_) else None,
         "plantas": pl_t,
