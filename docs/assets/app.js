@@ -381,7 +381,8 @@
     const real = sumaDia("gen"), ideal = sumaDia("ideal"), fm = sumaDia("fm"), prog = sumaDia("prog");
     const merito = real.map((v, i) => (hay(v) && hay(fm[i]) ? v - fm[i] : null));
     const pctMerito = real.map((v, i) => (hay(merito[i]) && v ? (merito[i] / v) * 100 : null));
-    const nGen = cuenta("gen"), nFm = cuenta("fm"), nIdeal = cuenta("ideal");
+    // sin filtros se usan los conteos calculados con los datos sin redondear
+    const nGen = filtrado ? cuenta("gen") : cut(T.n_generando), nFm = filtrado ? cuenta("fm") : cut(T.n_fuera_merito), nIdeal = filtrado ? cuenta("ideal") : cut(T.n_ideal);
     const sufF = comb ? `, ${comb.toLowerCase()}` : "", sufQ = q ? `, búsqueda «${q}»` : "";
     const L = (nn, v, c, ex) => Object.assign({ n: nn, v, c, tipo: "linea" }, ex || {});
     const B = (nn, v, c) => ({ n: nn, v, c, tipo: "barra" });
