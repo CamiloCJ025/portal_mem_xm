@@ -143,7 +143,7 @@ button, select, input { font: inherit; color: inherit; }
 .lienzo svg { display: block; width: 100%; overflow: visible; }
 .fuente { margin: .6rem 0 0; font-size: .78rem; line-height: 1.45; color: var(--gris); }
 .leyenda { display: flex; flex-wrap: wrap; gap: .2rem .4rem; margin: 0 0 .45rem; padding: 0; list-style: none; }
-.leyenda button { display: inline-flex; align-items: center; gap: .4rem; border: 0; background: none; padding: .15rem .35rem; border-radius: 4px; font-size: .8rem; color: var(--gris); cursor: pointer; }
+.leyenda button { display: inline-flex; align-items: center; text-align: left; gap: .4rem; border: 0; background: none; padding: .15rem .35rem; border-radius: 4px; font-size: .8rem; color: var(--gris); cursor: pointer; }
 .leyenda button:hover { background: var(--fondo-suave); color: var(--tinta); }
 .leyenda button[aria-pressed="false"] { opacity: .45; text-decoration: line-through; }
 .leyenda i { width: .9rem; height: 2px; display: inline-block; }
@@ -223,3 +223,39 @@ button, select, input { font: inherit; color: inherit; }
 .cifras--fila { display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: 0 1.5rem; margin: 0 0 1.5rem; }
 .cifras--fila div { border-bottom: 0; }
 .cifras--fila dd { font-size: 1.6rem; }
+
+/* ---------- celular */
+.rejilla > *, .grafico { min-width: 0; }
+.tabla td:first-child, .tabla th:first-child { position: sticky; left: 0; z-index: 2; background: var(--fondo); }
+.tabla th:first-child { z-index: 3; background: var(--fondo-suave); }
+.tabla tr[aria-current="true"] td:first-child { background: var(--celeste-area); }
+@media (max-width: 600px) {
+  .encabezado__fila { gap: .45rem; padding-top: .5rem; padding-bottom: .3rem; }
+  .sitio { flex: 1 0 100%; font-size: .95rem; }
+  .controles { flex: 1 0 100%; gap: .5rem; flex-wrap: nowrap; justify-content: space-between; }
+  .segmentado__rotulo { display: none; }
+  .segmentado button { padding: .3rem .6rem; font-size: .8rem; }
+  .tema { padding: .3rem .6rem; font-size: .8rem; white-space: nowrap; }
+  .navegacion a { padding-top: .35rem; padding-bottom: .45rem; font-size: .85rem; }
+  .lienzo, .lienzo--alto { height: auto; min-height: 0; }
+  .portada h1 { font-size: 1.85rem; }
+  .portada__cifras { grid-template-columns: 1fr 1fr; gap: 0 1rem; }
+  .portada__cifras dd { font-size: 1.4rem; }
+  .cifras--fila { grid-template-columns: 1fr 1fr; gap: 0 1rem; }
+  .cifras--fila dd { font-size: 1.3rem; }
+  .dia { padding: 1rem .8rem .25rem; margin-left: -.3rem; margin-right: -.3rem; }
+  .dia__acciones { width: 100%; }
+  .dia__acciones label, .dia__acciones select { width: 100%; }
+  .filtros { padding: .85rem; gap: .7rem; }
+  .filtros { display: grid; grid-template-columns: 1fr 1fr; }
+  .filtros label, .filtros select, .filtros input, .filtros__grupo { width: 100%; min-width: 0; }
+  .filtros__buscar, .filtros__grupo { grid-column: 1 / -1; }
+  .grafico__cabeza { flex-wrap: wrap; gap: .3rem; }
+  .barras-h .fila, .barras-h--ancho .fila { grid-template-columns: 1fr auto; grid-template-areas: "nombre valor" "pista pista"; gap: .2rem .6rem; }
+  .barras-h .nombre { grid-area: nombre; } .barras-h .valor { grid-area: valor; } .barras-h .pista { grid-area: pista; }
+  .tabla table { font-size: .8125rem; }
+  .tabla th button { padding: .5rem .55rem; }
+  .tabla td { padding-left: .55rem; padding-right: .55rem; }
+  .tabla td:first-child { max-width: 9.5rem; }
+  .aviso-tooltip { max-width: 15rem; font-size: .75rem; }
+}

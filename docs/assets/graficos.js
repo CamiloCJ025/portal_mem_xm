@@ -68,7 +68,9 @@
     if (!o.x || !o.x.length || !todas.length) return vacio(cont);
     const hLey = o.sinLeyenda ? 0 : leyenda(cont, o);
     const vis = o.series.filter((s) => !cont._ocultas.has(s.n));
-    const W = cont.clientWidth, H = Math.max(140, cont.clientHeight - hLey);
+    // en pantallas estrechas el área de dibujo no se encoge por la leyenda, que ocupa varias líneas
+    const W = cont.clientWidth, angosto = W < 560;
+    const H = angosto ? (cont.classList.contains("lienzo--alto") ? 260 : 220) : Math.max(140, cont.clientHeight - hLey);
     const s1 = vis.filter((s) => s.eje !== 2), s2 = vis.filter((s) => s.eje === 2);
     const n = o.x.length;
 
@@ -92,7 +94,7 @@
     };
     const e1 = rango(s1, o.apiladas), e2 = s2.length ? rango(s2, false) : null;
 
-    const m = { t: 8, r: e2 ? 50 : 10, b: 26, l: 50 };
+    const m = { t: 8, r: e2 ? (angosto ? 44 : 50) : 10, b: 26, l: angosto ? 42 : 50 };
     const iw = W - m.l - m.r, ih = H - m.t - m.b;
     const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": o.titulo || (cont.closest("figure")?.querySelector("figcaption")?.textContent) || "Gráfico" }, cont);
     svg.style.height = H + "px";
@@ -109,7 +111,7 @@
       el("text", { x: m.l - 6, y: y(t, e1) + 4, "text-anchor": "end" }, eje).textContent = fmt(t, decEje(e1)) + (o.sufEje1 || "");
     });
     if (e2) e2.ticks.forEach((t) => {
-      el("text", { x: W - m.r + 6, y: y(t, e2) + 4 }, eje).textContent = fmt(t, decEje(e2)) + (o.sufEje2 ?? o.suf2 ?? "");
+      el("text", { x: W - m.r + 6, y: y(t, e2) + 4 }, eje).textContent = fmt(t, decEje(e2)) + (o.sufEje2 ?? (o.suf2 === "%" ? "%" : ""));
     });
     let marcas = [];
     if (o.fechas && n <= 62) {          // pocos días: marcas por día
@@ -207,7 +209,15 @@
       tip.style.top = Math.min(ev.clientY + 14, window.innerHeight - tip.offsetHeight - 8) + "px";
     };
     capa.addEventListener("pointermove", mostrar);
-    capa.addEventListener("pointerleave", () => { guia.setAttribute("visibility", "hidden"); tip.hidden = true; });
+    capa.addEventListener("pointerdown", mostrar);          // toque en celular
+    capa.addEventListener("pointerleave", (ev) => { if (ev.pointerType === "touch") return; guia.setAttribute("visibility", "hidden"); tip.hidden = true; });
+  }
+
+  if (!window._ocultarTip) {
+    window._ocultarTip = true;
+    const ocultar = () => { const t = document.getElementById("tooltip"); if (t) t.hidden = true; };
+    document.addEventListener("pointerdown", (ev) => { if (!ev.target.closest || !ev.target.closest(".lienzo svg")) ocultar(); });
+    window.addEventListener("scroll", ocultar, { passive: true });
   }
 
   function horizontal(cont, items, o = {}) {
