@@ -179,11 +179,18 @@
     <div class="marco">
       <h2>Generación</h2>
       <p class="hallazgo" data-titular="seguridad"></p>
-      <figure class="grafico">
-          <div class="grafico__cabeza"><figcaption>Generación real frente a generación ideal (GWh) y participación de la generación de seguridad (%)</figcaption><button type="button" class="enlace" data-csv="g-seguridad">Descargar CSV</button></div>
+      <div class="rejilla rejilla--lateral">
+        <figure class="grafico">
+          <div class="grafico__cabeza"><figcaption>Generación real frente a generación ideal del sistema (GWh) y participación de la generación de seguridad (%)</figcaption><button type="button" class="enlace" data-csv="g-seguridad">Descargar CSV</button></div>
           <div id="g-seguridad" class="lienzo"></div>
           <p class="fuente">Fuente: XM Sinergox: Gene y GeneIdea por sistema; GeneSeguridad por recurso sumada para el sistema. Porcentaje = GeneSeguridad ÷ Gene.</p>
         </figure>
+        <figure class="grafico">
+          <div class="grafico__cabeza"><figcaption id="cap-ideal-tec">Generación real frente a ideal por tecnología en el periodo (GWh)</figcaption><button type="button" class="enlace" data-csv="g-ideal-tec">Descargar CSV</button></div>
+          <div id="g-ideal-tec" class="barras-h"></div>
+          <p class="fuente">Fuente: XM Sinergox: Gene y GeneIdea por recurso, sumadas por tecnología según ListadoRecursos.</p>
+        </figure>
+      </div>
       <figure class="grafico">
         <div class="grafico__cabeza"><figcaption id="cap-seguridad">Generación de seguridad por planta en el periodo (GWh)</figcaption><button type="button" class="enlace" data-csv="t-seguridad">Descargar CSV</button></div>
         <form class="filtros filtros--compacto" onsubmit="return false">
@@ -335,6 +342,7 @@
         <dt>Restricciones por kWh</dt><dd>RestAliv (o RestSinAliv) del mes ÷ demanda comercial (DemaCome) del mes. Es un cálculo con datos de XM, no la componente tarifaria que aplica cada comercializador.</dd>
         <dt>Agentes</dt><dd>Por código SIC o por grupo empresarial (tres primeras letras del código). HHI: suma de los cuadrados de las participaciones en porcentaje.</dd>
         <dt>Cobertura</dt><dd>100% menos las compras en bolsa de los comercializadores sobre la demanda comercial.</dd>
+        <dt>Datos incompletos</dt><dd id="incompletos">Si a un mes cerrado le faltan días en la publicación de XM, se muestra sin dato; no se completa ni se estima.</dd>
       </dl>
       <p class="descarga">Todos los datos de esta página están en <a href="data/mem.json">data/mem.json</a>.</p>
     </div>

@@ -6,6 +6,7 @@
   const leer = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const ESTADO = { verde: "--verde", ambar: "--ambar", rojo: "--rojo", gris: "--gris-suave" };
   const VARIABLE = { gen: "generación real", cb: "compras en bolsa", vb: "ventas en bolsa", vc: "ventas en contratos" };
+  const VARIABLE_ART = { gen: "la generación real", cb: "las compras en bolsa", vb: "las ventas en bolsa", vc: "las ventas en contratos" };
 
   let D = null;
   const S = { periodo: +(leer("mem-periodo") || 12), unidad: "gwh", agrupa: "tec", vistadem: "mensual", planta: null };
@@ -64,6 +65,11 @@
     $("cap-est-embalse").textContent = `Volumen útil al cierre de cada mes: ${D.estacionalidad.anio} frente a los ${m.anios_historia} años anteriores (%)`;
     const fw = D.contratos_mercado.forward;
     if (fw.publicacion) $("cap-forward").textContent = `Contratos con entrega futura, publicación de SIMEM del ${fw.publicacion} ($/kWh)`;
+    const inc = m.incompletos || [];
+    $("incompletos").innerHTML = inc.length
+      ? "Meses que XM publicó con días faltantes y que por eso se muestran sin dato: " +
+        inc.map((x) => `${esc(x.metrica)}, ${esc(x.mes)} (${x.dias} de ${x.dias_mes} días)`).join("; ") + "."
+      : "En esta actualización XM publicó completos todos los meses cerrados que se muestran.";
     const k = $("kpis"); k.innerHTML = ""; D.kpis.forEach((x) => k.appendChild(indicador(x)));
     $("kpis-precio").innerHTML = D.precio.kpis.map((x) =>
       `<div><dt>${esc(x.rotulo)}</dt><dd>${esc(x.valor)}<small>${esc(x.unidad)}</small></dd><p>${esc(x.variacion)}</p></div>`).join("");
@@ -110,7 +116,7 @@
     ].map(([t, v, u, p]) => `<div><dt>${t}</dt><dd>${v}<small>${u}</small></dd><p>${p}</p></div>`).join("");
     const lider = filas[0];
     $("hallazgo-agentes").textContent = lider
-      ? `En los últimos ${S.periodo} meses, los 3 mayores grupos empresariales concentran ${G.fmt(cr3, 0)}% de las ${VARIABLE[met]}` +
+      ? `En los últimos ${S.periodo} meses, los 3 mayores grupos empresariales concentran ${G.fmt(cr3, 0)}% de ${VARIABLE_ART[met]}` +
         ` (HHI ${G.fmt(hhi, 0)}); ${lider.n} lidera con ${G.fmt(lider.part, 1)}%.`
       : "No hay datos para la selección.";
   }
@@ -134,7 +140,7 @@
     $("cap-seguridad").textContent = `Generación de seguridad por planta en los últimos ${S.periodo} meses: ${G.fmt(total, 1)} GWh en ${filas.length} plantas`;
     G.tabla($("t-seguridad"), [
       { k: "n", t: "Planta" }, { k: "ag", t: "Agente" }, { k: "tec", t: "Tecnología" },
-      { k: "gwh", t: "Generación de seguridad (GWh)", num: true, dec: 1 }, { k: "part", t: "Participación (%)", num: true, dec: 1 }],
+      { k: "gwh", t: "Seguridad (GWh)", num: true, dec: 1 }, { k: "part", t: "Participación (%)", num: true, dec: 1 }],
       filas, { vacio: pl.length ? "Ninguna planta coincide con los filtros." : "Este dato aparecerá con la próxima actualización." });
   }
 
@@ -147,13 +153,14 @@
       return { c: p.c, n: p.n, ag: p.ag, tec: p.tec, cap: p.cap, disp: d, pct: d !== null && p.cap ? (d / p.cap) * 100 : null, gen: suma(p.gen) };
     });
     const fc = D.disponibilidad && D.disponibilidad.cap_fecha;
-    $("cap-disp").textContent = `Disponibilidad por planta, promedio de los últimos ${S.periodo} meses (${filas.length} plantas)`;
+    $("cap-disp").textContent = `Disponibilidad real promedio por planta en los últimos ${S.periodo} meses (${filas.length} plantas)` +
+      (fc ? `; capacidad efectiva neta al ${fc}` : "");
     G.tabla($("t-disponibilidad"), [
       { k: "n", t: "Planta" }, { k: "ag", t: "Agente" }, { k: "tec", t: "Tecnología" },
-      { k: "cap", t: `Capacidad efectiva neta${fc ? " al " + fc : ""} (MW)`, num: true, dec: 1 },
-      { k: "disp", t: "Disponibilidad real promedio (MW)", num: true, dec: 1 },
-      { k: "pct", t: "Disponibilidad ÷ capacidad (%)", num: true, dec: 1 },
-      { k: "gen", t: "Generación real (GWh)", num: true, dec: 1 }],
+      { k: "cap", t: "Capacidad (MW)", num: true, dec: 1 },
+      { k: "disp", t: "Disponibilidad (MW)", num: true, dec: 1 },
+      { k: "pct", t: "Disp. ÷ cap. (%)", num: true, dec: 1 },
+      { k: "gen", t: "Generación (GWh)", num: true, dec: 1 }],
       filas, { orden: { k: "cap", desc: true }, elegida: S.planta, alElegir: (f) => { S.planta = f.c; tablaDisponibilidad(); plantaElegida(); },
                vacio: pl.length ? "Ninguna planta coincide con los filtros." : "Este dato aparecerá con la próxima actualización." });
     if (!S.planta && filas.length) { S.planta = [...filas].sort((a, b) => (b.cap || 0) - (a.cap || 0))[0].c; }
@@ -165,9 +172,9 @@
     const C = paleta();
     if (!pl) { G.vacio($("g-disp-planta"), "Elija una planta en la tabla."); return; }
     $("cap-disp-planta").textContent = `Disponibilidad real de ${pl.n} (${pl.ag}, ${pl.tec.toLowerCase()}) en MW`;
-    G.dibujar($("g-disp-planta"), { x: M(D.disponibilidad.x), dec: 1, suf: " MW", series: [
-      B("Disponibilidad real promedio", M(pl.disp), C.azul),
-      L("Capacidad efectiva neta (dato más reciente)", M(pl.disp).map(() => pl.cap), C.navy, { dash: true, grosor: 1.5 })] });
+    G.dibujar($("g-disp-planta"), { x: ultimos(D.disponibilidad.x), dec: 1, suf: " MW", series: [
+      { n: "Disponibilidad real promedio", v: ultimos(pl.disp), c: C.azul, tipo: "barra" },
+      { n: "Capacidad efectiva neta (dato más reciente)", v: ultimos(pl.disp).map(() => pl.cap), c: C.navy, tipo: "linea", dash: true, grosor: 1.5 }] });
   }
 
   // ---------------- gráficos
@@ -242,6 +249,17 @@
         L("Generación de seguridad (% de la real, eje derecho)", M(sg.pct), C.rojo, { eje: 2, grosor: 2 })] });
     } else G.vacio($("g-seguridad"), "Este dato aparecerá con la próxima actualización.");
     tablaSeguridad();
+    const tr = D.tecnologias;
+    if (tr && tr.ideal) {
+      const filas = [];
+      Object.keys(tr.series).forEach((t) => {
+        const re = suma(tr.series[t]), id = suma(tr.ideal[t] || []);
+        filas.push({ nombre: `${t}, real`, valor: re, color: C.azul, texto: `${G.fmt(re, 0)} GWh` });
+        filas.push({ nombre: `${t}, ideal`, valor: id, color: C.claro, texto: `${G.fmt(id, 0)} GWh (${re >= id ? "+" : "−"}${G.fmt(Math.abs(re - id), 0)})` });
+      });
+      $("cap-ideal-tec").textContent = `Generación real frente a ideal por tecnología en los últimos ${S.periodo} meses (GWh; entre paréntesis, real menos ideal)`;
+      G.horizontal($("g-ideal-tec"), filas);
+    } else G.vacio($("g-ideal-tec"), "Este dato aparecerá con la próxima actualización.");
 
     // generación real por tecnología o por fuente, en GWh o en % del mes
     const grupoSeries = S.agrupa === "tec" && D.tecnologias ? D.tecnologias.series : D.generacion.fuentes;

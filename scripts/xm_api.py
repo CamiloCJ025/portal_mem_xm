@@ -84,7 +84,9 @@ class XM:
         out = pd.DataFrame({"Date": df["Date"], "codigo": df.get("Values_code", "Sistema"),
                             "valor": h.sum(axis=1, min_count=1) if agregacion == "sum" else h.mean(axis=1),
                             "max_h": h.max(axis=1), "min_h": h.min(axis=1)})
-        return out.dropna(subset=["valor"]).sort_values("Date").reset_index(drop=True)
+        out = out.dropna(subset=["valor"]).sort_values("Date").reset_index(drop=True)
+        out.attrs["metrica"] = f"{metrica} ({entidad})"
+        return out
 
     def diaria(self, metrica, entidad, ini, fin, ruta="daily") -> pd.DataFrame:
         """-> [Date, codigo, valor]."""
@@ -94,7 +96,9 @@ class XM:
         cod = df["Values_code"] if "Values_code" in df else df.get("Name", df.get("Code", pd.Series("Sistema", index=df.index)))
         val = df["Value"] if "Value" in df else df.get("Values_Value")
         out = pd.DataFrame({"Date": df["Date"], "codigo": cod, "valor": pd.to_numeric(val, errors="coerce")})
-        return out.dropna(subset=["valor"]).sort_values("Date").reset_index(drop=True)
+        out = out.dropna(subset=["valor"]).sort_values("Date").reset_index(drop=True)
+        out.attrs["metrica"] = f"{metrica} ({entidad})"
+        return out
 
     def mensual(self, metrica, entidad, ini, fin) -> pd.DataFrame:
         return self.diaria(metrica, entidad, ini, fin, ruta="monthly")

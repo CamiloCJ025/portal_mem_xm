@@ -103,10 +103,23 @@ def serie(s: pd.Series, idx, dec=2):
     return [r(s.get(i, np.nan), dec) for i in idx]
 
 
-def mensual(df: pd.DataFrame, col="valor", how="sum", escala=1.0) -> pd.Series:
+CONTROL = {"mes_fin": None, "incompletos": set()}   # meses cerrados con días faltantes en la publicación de XM
+
+
+def mensual(df: pd.DataFrame, col="valor", how="sum", escala=1.0, completo=False) -> pd.Series:
+    """Agregado mensual. Con completo=True (series que XM publica todos los días), un mes cerrado al que le faltan días
+    en la respuesta queda sin dato: no se completa ni se estima."""
     if df.empty:
         return pd.Series(dtype=float)
-    return df.assign(mes=df["Date"].dt.to_period("M")).groupby("mes")[col].agg(how) * escala
+    d = df.assign(mes=df["Date"].dt.to_period("M"))
+    out = d.groupby("mes")[col].agg(how) * escala
+    dias = d.groupby("mes")["Date"].nunique()
+    if completo and CONTROL["mes_fin"] is not None:
+        for m in out.index:
+            if m <= CONTROL["mes_fin"] and dias.get(m, 0) < m.days_in_month:
+                out[m] = np.nan
+                CONTROL["incompletos"].add((df.attrs.get("metrica", "serie"), str(m), int(dias.get(m, 0)), m.days_in_month))
+    return out
 
 
 # ---------------------------------------------------------------------- agentes
@@ -168,6 +181,7 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
         fin = corte_tx if pd.Timestamp(corte_tx).is_month_end else (pd.Timestamp(corte_tx).replace(day=1) - timedelta(days=1)).date()
     corte_tx = fin
     mf = pd.Period(fin, "M")
+    CONTROL["mes_fin"], CONTROL["incompletos"] = mf, set()
     meses = pd.period_range(mf - 11, mf, freq="M")                  # 12 meses del informe
     meses24 = pd.period_range(mf - 23, mf, freq="M")
     ini, ext = meses[0].start_time.date(), meses24[0].start_time.date()
@@ -233,13 +247,13 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
     # ---------------- series mensuales
     idx12, idx24 = list(meses), list(meses24)
     aa = lambda s: [r(s.get(p - 12, np.nan)) for p in idx12]
-    P = mensual(pb, how="mean")
-    ESC = mensual(esc, how="mean")
-    REG, NOREG = mensual(reg, how="mean"), mensual(noreg, how="mean")
-    DEM, GEN = mensual(dem, escala=GWH), mensual(gen, escala=GWH)
-    DCOM, CBS, VCS = mensual(dcom, escala=GWH), mensual(cbs, escala=GWH), mensual(vcs, escala=GWH)
-    CBC = mensual(cbc, escala=MILMILL)
-    APO, MED = mensual(apo, escala=GWH), mensual(med, escala=GWH)
+    P = mensual(pb, how="mean", completo=True)
+    ESC = mensual(esc, how="mean", completo=True)
+    REG, NOREG = mensual(reg, how="mean", completo=True), mensual(noreg, how="mean", completo=True)
+    DEM, GEN = mensual(dem, escala=GWH, completo=True), mensual(gen, escala=GWH, completo=True)
+    DCOM, CBS, VCS = (mensual(x, escala=GWH, completo=True) for x in (dcom, cbs, vcs))
+    CBC = mensual(cbc, escala=MILMILL, completo=True)
+    APO, MED = mensual(apo, escala=GWH, completo=True), mensual(med, escala=GWH, completo=True)
     CAR = {k: mensual(v, escala=MILMILL) for k, v in cargos.items()}
     cb_com = tx["cb"][tx["cb"]["codigo"].map(actividad).fillna("").str.startswith("COMERCIALIZ")]
     EXP = mensual(cb_com, "gwh") / DCOM * 100
@@ -377,11 +391,11 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
     por_kwh = lambda S, p: S.get(p, np.nan) * 1000 / DCOM.get(p, np.nan)     # miles de millones COP / GWh -> $/kWh
 
     # ---------------- demanda real
-    DR = {k: mensual(v, escala=GWH) for k, v in dreal.items()}
+    DR = {k: mensual(v, escala=GWH, completo=True) for k, v in dreal.items()}
     dr_dia = dreal["total"][dreal["total"]["Date"] > d13]
 
     # ---------------- generación real, ideal y de seguridad
-    GID = mensual(gidea_s, escala=GWH)
+    GID = mensual(gidea_s, escala=GWH, completo=True)
     gs2 = gseg.merge(rec[["Code", "Name", "CompanyCode", "tec", "fuente"]], left_on="codigo", right_on="Code", how="left")
     gs2 = gs2.assign(gwh=gs2["valor"] * GWH, mes=gs2["Date"].dt.to_period("M"))
     GSEG = gs2.groupby("mes")["gwh"].sum()
@@ -396,6 +410,9 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
     TEC_ORDEN = ["Hidráulica", "Térmica", "Solar", "Eólica", "Cogeneración"]
     tecs = [t for t in TEC_ORDEN if t in gtec.columns] + [t for t in gtec.columns if t not in TEC_ORDEN]
     tec_mes = (gtec.loc[mf] / gtec.loc[mf].sum() * 100) if mf in gtec.index else pd.Series(dtype=float)
+    gi_t = gi.merge(rec[["Code", "tec"]], left_on="codigo", right_on="Code", how="left", suffixes=("", "_r"))
+    gi_t = gi_t.assign(mes=gi_t["Date"].dt.to_period("M"), tec=gi_t["tec"].fillna("Sin clasificar"))
+    gitec = gi_t[gi_t["mes"].isin(meses)].groupby(["mes", "tec"])["gwh"].sum().unstack(fill_value=0)
 
     # ---------------- disponibilidad real (MW promedio) y capacidad efectiva neta
     dd = disp.merge(rec[["Code", "Name", "CompanyCode", "tec", "fuente"]], left_on="codigo", right_on="Code", how="left")
@@ -456,8 +473,8 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
                         f"(sin alivios, {fnum(por_kwh(RSA, mf), 1)} $/kWh), frente a un precio de bolsa de {fnum(p_mes, 1)} $/kWh"),
         "demanda_real": (f"La demanda real del sistema fue {fnum(dr_mes)} GWh en {mtxt}, {signo(var_pct(dr_mes, DR['total'].get(mf - 12, np.nan)))} anual; "
                          f"{fnum(DR['reg'].get(mf, np.nan) / dr_mes * 100)}% regulada y {fnum(DR['noreg'].get(mf, np.nan) / dr_mes * 100)}% no regulada"),
-        "seguridad": (f"En {mtxt} la generación real fue {fnum(gen_mes)} GWh y la ideal {fnum(GID.get(mf, np.nan))} GWh; la generación de seguridad "
-                      f"sumó {fnum(seg_mes)} GWh, {fnum(seg_mes / gen_mes * 100, 1)}% de la generación real"),
+        "seguridad": (f"En {mtxt} la generación real del sistema fue {fnum(gen_mes)} GWh y la ideal {fnum(GID.get(mf, np.nan))} GWh; "
+                      f"la generación de seguridad sumó {fnum(seg_mes)} GWh, {fnum(seg_mes / gen_mes * 100, 1)}% de la generación real"),
         "tecnologia": f"Generación real de {mtxt} por tecnología: " + ", ".join(f"{t.lower()} {fnum(v, 1)}%" for t, v in tec_mes.sort_values(ascending=False).items() if v >= 0.05),
         "disponibilidad": (f"Disponibilidad real promedio de {fnum(disp_tot_mes)} MW en {mtxt}, con {len(plantas_disp)} plantas que reportan disponibilidad"
                            + (f"; capacidad efectiva neta al {cap_fecha}: {fnum(cap_ult.sum())} MW" if cap_fecha else "")),
@@ -487,7 +504,8 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
     return {
         "meta": {"generado": datetime.now(timezone(timedelta(hours=-5))).strftime("%Y-%m-%d %H:%M"),
                  "corte_diario": fecha(corte_d), "corte_tx": fecha(corte_tx), "mes": mtxt, "mes_largo": mes_l(mf),
-                 "periodo": f"{mes_l(meses[0])} a {mes_l(mf)}", "anios_historia": ANIOS_HISTORIA},
+                 "periodo": f"{mes_l(meses[0])} a {mes_l(mf)}",
+                 "incompletos": [{"metrica": m, "mes": mes_c(p), "dias": d, "dias_mes": t} for m, p, d, t in sorted(CONTROL["incompletos"])], "anios_historia": ANIOS_HISTORIA},
         "titulares": tit,
         "kpis": kpis,
         "precio": {
@@ -518,7 +536,8 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
                          "diario": {"x": [d.strftime("%Y-%m-%d") for d in dr_dia["Date"]], "v": [r(v * GWH, 2) for v in dr_dia["valor"]]}},
         "seguridad": {"x": X12, "real": serie(GEN, idx12, 0), "ideal": serie(GID, idx12, 0), "seguridad": serie(GSEG, idx12, 1),
                       "pct": [r(GSEG.get(p, np.nan) / GEN.get(p, np.nan) * 100, 2) for p in idx12], "plantas": plantas_seg},
-        "tecnologias": {"x": X12, "series": {t: serie(gtec[t], idx12, 0) for t in tecs}},
+        "tecnologias": {"x": X12, "series": {t: serie(gtec[t], idx12, 0) for t in tecs},
+                        "ideal": {t: serie(gitec[t], idx12, 0) for t in gitec.columns}},
         "disponibilidad": {"x": X12, "tecnologias": {t: serie(disp_tec[t], idx12, 0) for t in disp_tec.columns},
                            "plantas": plantas_disp, "cap_fecha": cap_fecha},
         "restricciones": {"x": X12, "rest": serie(CAR["rest"], idx12, 1), "desv": serie(CAR["desv"], idx12, 1), "agc": serie(CAR["agc"], idx12, 1),
