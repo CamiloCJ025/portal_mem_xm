@@ -536,7 +536,8 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
         pron_dia = ph_.groupby(ph_.index.normalize()).sum(min_count=24).reindex(dd) / 1000      # GWh, solo días con 24 horas
         rdia = rh.groupby(rh.index.normalize()).agg(lambda v: v.sum() if len(v) == 24 else np.nan).reindex(dd) / 1000 if len(rh) else pd.Series(np.nan, index=dd)
         areas = pr[pr["FH"].between(hs[0], hs[-1])].groupby("CodigoAreaOperativa")["v"].sum() / 1e6
-        err = ((ph_.reindex(hs) - rh.reindex(hs)) / rh.reindex(hs)).dropna() * 100
+        comunes = ph_.index.intersection(rh.index)            # todas las horas de la ventana con pronóstico y demanda real
+        err = ((ph_[comunes] - rh[comunes]) / rh[comunes]).dropna() * 100
         cnd = {"semana": [fecha(semana_ini), fecha(semana_fin)], "publicacion": fecha(pr["FP"].max()), "fuente_real": fuente_real,
                "horas": [h.strftime("%Y-%m-%d %H") for h in hs], "pron_h": [r(v, 0) for v in ph_.reindex(hs)], "real_h": [r(v, 0) for v in rh.reindex(hs)],
                "dias": [d.strftime("%Y-%m-%d") for d in dd], "pron_d": [r(v, 2) for v in pron_dia], "real_d": [r(v, 2) for v in rdia],

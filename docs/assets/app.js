@@ -525,10 +525,10 @@
       ["Pronóstico del CND, semana", G.fmt(sp, 1), `GWh; ${K.semana[0]} a ${K.semana[1]}`],
       ["Demanda real, mismas horas", comp.length ? G.fmt(sr2, 1) : "–", comp.length ? `GWh en ${comp.length} de ${K.horas.length} horas` : "sin dato publicado"],
       ["Pronóstico − real, mismas horas", comp.length ? (sp2 >= sr2 ? "+" : "−") + G.fmt(Math.abs((sp2 - sr2) / sr2 * 100), 2) : "–", "%"],
-      [`Error absoluto medio por hora, ${K.horas_comparadas} horas`, hay(K.mape_h) ? G.fmt(K.mape_h, 2) : "–", "% (14 semanas)"]]);
+      [`Desviación absoluta media por hora, últimas ${Math.round(K.horas_comparadas / 168)} semanas`, hay(K.mape_h) ? G.fmt(K.mape_h, 2) : "–", `% en ${G.fmt(K.horas_comparadas, 0)} horas`]]);
     $("hallazgo-cnd").textContent = comp.length
       ? `Entre el ${K.semana[0]} y el ${K.semana[1]} el CND pronosticó ${G.fmt(sp2, 1)} GWh para las ${comp.length} horas con demanda real publicada, que fue ${G.fmt(sr2, 1)} GWh ` +
-        `(${sp2 >= sr2 ? "+" : "−"}${G.fmt(Math.abs((sp2 - sr2) / sr2 * 100), 2)}%). En las últimas 14 semanas el pronóstico se desvió en promedio ${G.fmt(K.mape_h, 2)}% por hora (sesgo ${K.sesgo_h >= 0 ? "+" : "−"}${G.fmt(Math.abs(K.sesgo_h), 2)}%). Demanda real: ${K.fuente_real}.`
+        `(${sp2 >= sr2 ? "+" : "−"}${G.fmt(Math.abs((sp2 - sr2) / sr2 * 100), 2)}%). En las últimas ${Math.round(K.horas_comparadas / 168)} semanas el pronóstico se desvió en promedio ${G.fmt(K.mape_h, 2)}% por hora (sesgo ${K.sesgo_h >= 0 ? "+" : "−"}${G.fmt(Math.abs(K.sesgo_h), 2)}%). Demanda real: ${K.fuente_real}.`
       : `SIMEM publicó el pronóstico del CND hasta el ${K.semana[1]}; la demanda real de esas horas aún no está publicada.`;
     const dv = K.dias.map((_, i) => (hay(K.pron_d[i]) && hay(K.real_d[i]) && K.real_d[i] ? ((K.pron_d[i] - K.real_d[i]) / K.real_d[i]) * 100 : null));
     $("cap-cnd-dias").textContent = `Pronóstico del CND y demanda real por día, ${K.dias.length} días (GWh) y desviación del pronóstico (%)`;
