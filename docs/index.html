@@ -209,6 +209,39 @@
           <p class="fuente">Fuente: XM SIMEM: conjunto 178428, precios de contratos con entrega futura (última publicación).</p>
         </figure>
       </div>
+      <div class="bloque" id="sicep">
+        <h3>Convocatorias del SICEP para el mercado regulado</h3>
+        <p class="proposito">Para saber a qué precio quedó comprometida la energía del mercado regulado en los próximos meses, cómo se compara con los contratos entre agentes y qué tan dispersos son esos precios entre comercializadores.</p>
+        <p class="hallazgo hallazgo--menor" id="hallazgo-sicep"></p>
+        <dl class="cifras cifras--fila" id="cifras-sicep"></dl>
+        <figure class="grafico">
+          <div class="grafico__cabeza"><figcaption id="cap-sicep-curva">Precio de los contratos del SICEP por mes de entrega ($/kWh)</figcaption><div class="segmentado segmentado--chico" role="group" aria-label="Horizonte"><button type="button" data-hsicep="12">12 meses</button><button type="button" data-hsicep="24">24 meses</button><button type="button" data-hsicep="60">60 meses</button></div><button type="button" class="enlace" data-csv="g-sicep-curva">Descargar CSV</button></div>
+          <div id="g-sicep-curva" class="lienzo"></div>
+          <p class="fuente">Fuente: SIMEM 48e773: precios futuros y estadísticas de los contratos de convocatorias del SICEP para el mercado regulado (precio promedio ponderado por las cantidades de energía comprometidas, percentiles 5 y 95), última publicación. SIMEM 178428: precio promedio ponderado de los contratos entre agentes, última publicación.</p>
+        </figure>
+        <div class="rejilla rejilla--dos">
+          <figure class="grafico">
+          <div class="grafico__cabeza"><figcaption id="cap-sicep-horario">Precio por hora de los contratos del SICEP ($/kWh)</figcaption><button type="button" class="enlace" data-csv="g-sicep-horario">Descargar CSV</button></div>
+          <div id="g-sicep-horario" class="lienzo"></div>
+          <p class="fuente">Fuente: SIMEM 3cf0d1: precios horarios futuros de los contratos de convocatorias del SICEP para el mercado regulado, última publicación. Promedio de 12 meses = promedio simple del PPP de cada hora en los 12 meses siguientes.</p>
+        </figure>
+          <figure class="grafico">
+          <div class="grafico__cabeza"><figcaption>Convocatorias, contratos y agentes del SICEP por año</figcaption><button type="button" class="enlace" data-csv="g-sicep-anual">Descargar CSV</button></div>
+          <div id="g-sicep-anual" class="lienzo"></div>
+          <p class="fuente">Fuente: SIMEM 710e77: estadísticas anuales de las convocatorias del SICEP para el mercado regulado.</p>
+        </figure>
+        </div>
+        <form class="filtros" onsubmit="return false">
+          <label>Vinculación<select id="fs-vinc"><option value="">Todas</option></select></label>
+          <label class="filtros__buscar">Buscar comercializador<input type="search" id="fs-com" placeholder="Nombre o código SIC" autocomplete="off"></label>
+        </form>
+        <figure class="grafico">
+          <div class="grafico__cabeza"><figcaption id="cap-sicep-com">Precios por comercializador</figcaption><button type="button" class="enlace" data-csv="t-sicep-com">Descargar CSV</button></div>
+          <p class="ayuda">Clic en un encabezado para ordenar.</p>
+          <div id="t-sicep-com" class="tabla tabla--alta"></div>
+          <p class="fuente">Fuente: SIMEM dac3c5: precios futuros de los contratos de convocatorias del SICEP para el mercado regulado por comercializador, última publicación. PPP de 12 meses = promedio simple de los PPP mensuales publicados (SIMEM no publica la energía por mes en este conjunto).</p>
+        </figure>
+      </div>
     </div>
   </section>
 
@@ -269,6 +302,29 @@
           <div id="g-upme" class="lienzo"></div>
           <p class="fuente">Fuente: XM Sinergox: DemaSIN y EscDemUPMEBajo, EscDemUPMEMedio, EscDemUPMEAlto (proyección de demanda de energía de la UPME).</p>
         </figure>
+      </div>
+      <div class="bloque" id="cnd">
+        <h3>Pronóstico de demanda del CND frente a la demanda real</h3>
+        <p class="proposito">Para ver cuánta demanda esperaba el Centro Nacional de Despacho en la semana más reciente publicada y qué tan cerca estuvo de la demanda real, hora a hora y día a día.</p>
+        <p class="hallazgo hallazgo--menor" id="hallazgo-cnd"></p>
+        <dl class="cifras cifras--fila" id="cifras-cnd"></dl>
+        <figure class="grafico">
+          <div class="grafico__cabeza"><figcaption id="cap-cnd-horas">Pronóstico del CND y demanda real por hora, semana más reciente publicada (MWh)</figcaption><button type="button" class="enlace" data-csv="g-cnd-horas">Descargar CSV</button></div>
+          <div id="g-cnd-horas" class="lienzo lienzo--alto"></div>
+          <p class="fuente">Fuente: SIMEM a016ba: pronóstico del CND de demanda por área operativa (última publicación de cada hora, suma de las áreas). Demanda real: XM Sinergox DemaReal del sistema y, para las horas que Sinergox aún no publica, SIMEM 14fabb (Demanda real nacional).</p>
+        </figure>
+        <div class="rejilla rejilla--lateral">
+          <figure class="grafico">
+          <div class="grafico__cabeza"><figcaption id="cap-cnd-dias">Pronóstico del CND y demanda real por día (GWh) y desviación (%)</figcaption><button type="button" class="enlace" data-csv="g-cnd-dias">Descargar CSV</button></div>
+          <div id="g-cnd-dias" class="lienzo"></div>
+          <p class="fuente">Fuente: SIMEM a016ba y demanda real horaria (XM Sinergox DemaReal; SIMEM 14fabb para las horas más recientes). Solo días con las 24 horas publicadas. Desviación = (pronóstico − real) ÷ real.</p>
+        </figure>
+          <figure class="grafico">
+          <div class="grafico__cabeza"><figcaption id="cap-cnd-areas">Pronóstico de la semana por área operativa (GWh)</figcaption><button type="button" class="enlace" data-csv="g-cnd-areas">Descargar CSV</button></div>
+          <div id="g-cnd-areas" class="barras-h"></div>
+          <p class="fuente">Fuente: SIMEM a016ba: pronóstico del CND por área operativa, código tal como lo publica SIMEM.</p>
+        </figure>
+        </div>
       </div>
     </div>
   </section>
@@ -332,6 +388,27 @@
           <p class="ayuda">Clic en un encabezado para ordenar. La tabla usa los filtros de combustible y búsqueda de arriba.</p>
           <div id="t-termicas" class="tabla tabla--alta"></div>
           <p class="fuente">Fuente: XM Sinergox, por recurso térmico: Gene, GeneIdea, GeneFueraMerito y GeneProgDesp; agente según ListadoAgentes y combustible según ListadoRecursos.</p>
+        </figure>
+      </div>
+      <div class="bloque" id="pruebas">
+        <h3>Banderas de pruebas de disponibilidad</h3>
+        <p class="proposito">Para saber qué plantas están en pruebas de disponibilidad, cuántas horas y si el CND programó pruebas en la operación, porque una planta en prueba puede no estar disponible para el despacho normal.</p>
+        <p class="hallazgo hallazgo--menor" id="hallazgo-pruebas"></p>
+        <dl class="cifras cifras--fila" id="cifras-pruebas"></dl>
+        <figure class="grafico">
+          <div class="grafico__cabeza"><figcaption id="cap-pruebas-dia">Plantas con prueba de disponibilidad programada por día</figcaption><button type="button" class="enlace" data-csv="g-pruebas-dia">Descargar CSV</button></div>
+          <div id="g-pruebas-dia" class="lienzo"></div>
+          <p class="fuente">Fuente: SIMEM D387AB: bandera para pruebas de disponibilidad por planta y hora. Se cuentan las plantas con al menos una hora marcada como prueba programada.</p>
+        </figure>
+        <form class="filtros" onsubmit="return false">
+          <label>Tecnología<select id="fp-tec"><option value="">Todas</option></select></label>
+          <label class="filtros__buscar">Buscar planta o agente<input type="search" id="fp-buscar" placeholder="Nombre de la planta o del agente" autocomplete="off"></label>
+        </form>
+        <figure class="grafico">
+          <div class="grafico__cabeza"><figcaption id="cap-pruebas">Plantas con banderas de pruebas</figcaption><button type="button" class="enlace" data-csv="t-pruebas">Descargar CSV</button></div>
+          <p class="ayuda">Clic en un encabezado para ordenar.</p>
+          <div id="t-pruebas" class="tabla tabla--alta"></div>
+          <p class="fuente">Fuente: SIMEM D387AB (pruebas programadas por el agente, ventana de 92 días) y SIMEM 51fea2 (banderas de pruebas de disponibilidad programadas en la operación por el CND, último año, sin las horas sin evento); nombre, agente y tecnología según ListadoRecursos de XM Sinergox.</p>
         </figure>
       </div>
       <p class="hallazgo hallazgo--menor" data-titular="tecnologia"></p>
@@ -485,6 +562,9 @@
         <dt>Disponibilidad</dt><dd>DispoReal por recurso, promedio de las horas reportadas en cada mes, en MW. La disponibilidad por tecnología es la suma de esos promedios de las plantas que reportan DispoReal (plantas despachadas centralmente). Disponibilidad sobre capacidad = DispoReal ÷ CapEfecNeta más reciente del recurso. Generación promedio en MW = energía del día ÷ 24 h.</dd>
         <dt>Restricciones por kWh</dt><dd>RestAliv (o RestSinAliv) del mes ÷ demanda comercial (DemaCome) del mes. Es un cálculo con datos de XM, no la componente tarifaria que aplica cada comercializador.</dd>
         <dt>Agentes</dt><dd>Por código SIC o agrupados por las tres primeras letras del código SIC. Esa agrupación es una aproximación: no reúne filiales de un mismo grupo empresarial con prefijos distintos. HHI: suma de los cuadrados de las participaciones en porcentaje.</dd>
+        <dt>Fuentes combinadas</dt><dd>Cuando XM Sinergox y SIMEM publican el mismo dato, se usa Sinergox y se completan con SIMEM las horas o días más recientes que Sinergox aún no publica; la fuente de cada gráfico lo indica.</dd>
+        <dt>SICEP</dt><dd>Sistema Centralizado de Información de Convocatorias Públicas. Los precios futuros son los de la última publicación de SIMEM; PPP es el precio promedio ponderado por la energía comprometida de cada contrato y PPS el promedio simple.</dd>
+        <dt>Pronóstico del CND</dt><dd>SIMEM publica el pronóstico horario por área operativa después de la semana a la que corresponde; aquí se toma la última publicación de cada hora y la suma de las áreas, y se compara con la demanda real horaria.</dd>
         <dt>Seguimiento térmico</dt><dd>Plantas de tipo térmico según ListadoRecursos con generación programada en el despacho (GeneProgDesp) en la ventana, es decir, despachadas centralmente. ENFICC y OEF de un día con menos plantas publicadas que el resto de la ventana se muestran vacías. Generación en mérito = generación real − generación fuera de mérito (GeneFueraMerito). Una planta "genera" un día si su Gene del día es mayor que cero; los días que XM aún no publica quedan vacíos.</dd>
         <dt>Cobertura</dt><dd>100% menos las compras en bolsa de los agentes con actividad de comercialización sobre la demanda comercial.</dd>
         <dt>Detalle de un día</dt><dd>El día elegido se compara con el promedio de los 7 días anteriores; si no hay 7 días previos en la serie, no se muestra referencia. Se muestran cifras, no causas.</dd>

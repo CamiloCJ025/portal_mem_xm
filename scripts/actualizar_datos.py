@@ -32,6 +32,7 @@ RAIZ = Path(__file__).resolve().parents[1]
 SALIDA = RAIZ / "docs" / "data"
 GWH = 1e-6          # kWh -> GWh
 DIAS_RECIENTES = 45  # ventana de la sección de datos diarios recientes
+DIAS_CND = 98       # 14 semanas de pronóstico del CND frente a la demanda real
 DIAS_TERMICAS = 92   # ventana del seguimiento diario a la generación térmica (como el informe de XM)
 MILMILL = 1e-9      # COP -> miles de millones
 
@@ -288,6 +289,16 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
     log.info("SIMEM…")
     fw = sm.dataset("178428", ini, (mf + MESES_FORWARD + 1).end_time.date(), paso=24)
     est = sm.dataset("ebc2d1", corte_d - timedelta(days=60), corte_d)
+    log.info("SIMEM: convocatorias del SICEP, pronóstico del CND y banderas de pruebas…")
+    sic = sm.dataset("48e773", (mf + 1).start_time.date(), (mf + 60).end_time.date(), paso=24)
+    sic_com = sm.dataset("dac3c5", (mf + 1).start_time.date(), (mf + 12).end_time.date(), paso=12)
+    sic_h = sm.dataset("3cf0d1", (mf + 1).start_time.date(), (mf + 12).end_time.date(), paso=12)
+    sic_an = sm.dataset("710e77", date(2020, 1, 1), corte_d, paso=24)
+    fw60 = sm.dataset("178428", (mf + 13).start_time.date(), (mf + 60).end_time.date(), paso=24) if MESES_FORWARD < 60 else pd.DataFrame()
+    pron = sm.dataset("a016ba", corte_d - timedelta(days=DIAS_CND), corte_d)
+    real_h = xm.horas("DemaReal", "Sistema", corte_d - timedelta(days=DIAS_CND), corte_d)
+    ban_ag = sm.dataset("D387AB", corte_d - timedelta(days=DIAS_TERMICAS - 1), corte_d)
+    ban_cnd = sm.dataset("51fea2", corte_d - timedelta(days=365), corte_d)
 
     # ---------------- series mensuales
     idx12, idx24 = list(meses), list(meses24)
@@ -437,6 +448,128 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
     if fwd["ppp"] and len(f12) == 12:
         fwd12 = float(pd.to_numeric(f12["PPP"]).mean())
         fwd_rango = f"{mes_c(mf + 1)} a {mes_c(mf + 12)}"
+
+    # ---------------- convocatorias del SICEP para el mercado regulado (SIMEM)
+    def ultima_pub(df):
+        if df.empty or "FechaPublicacion" not in df:
+            return df
+        d = df[df.get("CodigoDuracion", "P1M") == "P1M"].copy() if "CodigoDuracion" in df else df.copy()
+        d["FP"], d["FE"] = pd.to_datetime(d["FechaPublicacion"]), pd.to_datetime(d["FechaProyectada"])
+        d = d[d["FE"].dt.to_period("M") > mf]
+        return d[d["FP"] == d["FP"].max()] if len(d) else d
+    num = lambda d, c: pd.to_numeric(d[c], errors="coerce") if c in d else pd.Series(np.nan, index=d.index)
+    sicep = {}
+    s1 = ultima_pub(sic)
+    if len(s1):
+        s1 = s1.drop_duplicates("FE").sort_values("FE")
+        bil = pd.concat([fw, fw60]) if len(fw60) else fw
+        b1 = ultima_pub(bil).drop_duplicates("FE").set_index("FE") if len(bil) else pd.DataFrame()
+        sicep = {"publicacion": fecha(s1["FP"].max()), "x": [mes_c(p) for p in s1["FE"].dt.to_period("M")],
+                 **{k: [r(v, 1) for v in num(s1, c)] for k, c in (("ppp", "PPP"), ("pps", "PPS"), ("p5", "Percentil5"), ("p95", "Percentil95"),
+                                                               ("minimo", "PrecioMinimo"), ("maximo", "PrecioMaximo"),
+                                                               ("ic_inf", "LimiteInferiorIC95Ponderado"), ("ic_sup", "LimiteSuperiorIC95Ponderado"))},
+                 "contratos": [int(v) if v == v else None for v in num(s1, "TotalContratos")],
+                 "bilateral_ppp": [r(pd.to_numeric(b1["PPP"], errors="coerce").get(fe, np.nan), 1) if len(b1) else None for fe in s1["FE"]],
+                 "bilateral_publicacion": fecha(ultima_pub(bil)["FP"].max()) if len(bil) else None}
+    c1 = ultima_pub(sic_com)
+    if len(c1) and sicep:
+        meses12 = [mf + k for k in range(1, 13)]
+        c1 = c1.assign(mes=c1["FE"].dt.to_period("M"), ppp=num(c1, "PPP"), n=num(c1, "TotalContratos"))
+        comp = []
+        for (cod, vinc), g in c1.groupby(["CodigoAgenteComprador", "TipoVinculacion"]):
+            sm_ = g.drop_duplicates("mes").set_index("mes")
+            comp.append({"c": cod, "n": nombres.get(cod, cod), "vinc": vinc,
+                         "ppp": [r(sm_["ppp"].get(p, np.nan), 1) for p in meses12],
+                         "contratos": [int(v) if v == v else None for v in (sm_["n"].get(p, np.nan) for p in meses12)]})
+        sicep["comercializadores"] = comp
+        sicep["meses12"] = [mes_c(p) for p in meses12]
+    h1 = ultima_pub(sic_h)
+    if len(h1) and sicep:
+        h1 = h1.assign(hora=pd.to_numeric(h1["Hora"], errors="coerce"), ppp=num(h1, "PPP"), p5=num(h1, "Percentil5"), p95=num(h1, "Percentil95"))
+        prim = h1[h1["FE"] == h1["FE"].min()].groupby("hora")[["ppp", "p5", "p95"]].mean().reindex(range(24))
+        doce = h1.groupby("hora")["ppp"].mean().reindex(range(24))
+        sicep["horario"] = {"mes": mes_c(h1["FE"].min().to_period("M")), "ppp": [r(v, 1) for v in prim["ppp"]],
+                            "p5": [r(v, 1) for v in prim["p5"]], "p95": [r(v, 1) for v in prim["p95"]],
+                            "ppp12": [r(v, 1) for v in doce], "meses": int(h1["FE"].dt.to_period("M").nunique())}
+    if len(sic_an) and sicep:
+        a = sic_an.drop_duplicates("Fecha").sort_values("Fecha")
+        sicep["anual"] = {"x": [str(pd.Timestamp(f).year) for f in a["Fecha"]],
+                          **{k: [int(v) for v in num(a, c).fillna(0)] for k, c in (("convocatorias", "ConvocatoriasAdjudicadas"),
+                                                                                   ("contratos", "ContratosRegistrados"), ("agentes", "AgentesAsignados"))}}
+
+    # ---------------- pronóstico del CND frente a la demanda real (horario)
+    cnd = {}
+    if len(pron):
+        pr = pron.assign(FP=pd.to_datetime(pron["FechaPublicacion"]), FH=pd.to_datetime(pron["FechaHora"]), v=num(pron, "PronDem"))
+        pr = pr.sort_values("FP").drop_duplicates(["FH", "CodigoAreaOperativa"], keep="last")      # última publicación de cada hora
+        ph_ = pr.groupby("FH")["v"].sum(min_count=1) / 1000                                        # MWh
+        # demanda real horaria: Sinergox (DemaReal) y, para las horas posteriores, SIMEM (Demanda real nacional, 14fabb)
+        rh = pd.Series(dtype=float)
+        if len(real_h):
+            hc = [c for c in real_h.columns if c.startswith("h")]
+            rr = real_h.melt(id_vars="Date", value_vars=hc, var_name="h", value_name="v").dropna()
+            rr["FH"] = rr["Date"] + pd.to_timedelta(rr["h"].str[1:].astype(int) - 1, unit="h")
+            rh = rr.set_index("FH")["v"].sort_index() / 1000
+        fuente_real = "XM Sinergox (DemaReal)"
+        ult_sin = rh.index.max() if len(rh) else pd.Timestamp(corte_d - timedelta(days=DIAS_CND))
+        if ult_sin < ph_.index.max():
+            sr = sm.dataset("14fabb", (ult_sin + pd.Timedelta(hours=1)).date(), corte_d)
+            if len(sr):
+                sr = sr[sr.get("CodigoVariable", "DdaReal") == "DdaReal"]
+                sr = sr.assign(FH=pd.to_datetime(sr["FechaHora"]), v=num(sr, "Valor"))
+                sr = sr.sort_values("Version").drop_duplicates(["FH", "CodigoSICAgente", "TipoMercado"], keep="last")
+                extra = sr.groupby("FH")["v"].sum(min_count=1) / 1000
+                extra = extra[extra.index > ult_sin]
+                if len(extra):
+                    rh = pd.concat([rh, extra]).sort_index()
+                    fuente_real = "XM Sinergox (DemaReal) y, desde " + fecha(extra.index.min()) + ", SIMEM (Demanda real nacional)"
+        dias_c = sorted(set(ph_.index.normalize()))
+        semana_fin = max(dias_c); semana_ini = semana_fin - pd.Timedelta(days=6)
+        hs = pd.date_range(semana_ini, semana_fin + pd.Timedelta(hours=23), freq="h")
+        dd = pd.date_range(min(dias_c), semana_fin, freq="D")
+        pdia = ph_.groupby(ph_.index.normalize()).sum(min_count=24).reindex(dd) / 1000      # GWh, solo días con 24 horas
+        rdia = rh.groupby(rh.index.normalize()).agg(lambda v: v.sum() if len(v) == 24 else np.nan).reindex(dd) / 1000 if len(rh) else pd.Series(np.nan, index=dd)
+        areas = pr[pr["FH"].between(hs[0], hs[-1])].groupby("CodigoAreaOperativa")["v"].sum() / 1e6
+        err = ((ph_.reindex(hs) - rh.reindex(hs)) / rh.reindex(hs)).dropna() * 100
+        cnd = {"semana": [fecha(semana_ini), fecha(semana_fin)], "publicacion": fecha(pr["FP"].max()), "fuente_real": fuente_real,
+               "horas": [h.strftime("%Y-%m-%d %H") for h in hs], "pron_h": [r(v, 0) for v in ph_.reindex(hs)], "real_h": [r(v, 0) for v in rh.reindex(hs)],
+               "dias": [d.strftime("%Y-%m-%d") for d in dd], "pron_d": [r(v, 2) for v in pdia], "real_d": [r(v, 2) for v in rdia],
+               "areas": {a: r(v, 1) for a, v in areas.items()},
+               "mape_h": r(err.abs().mean(), 2) if len(err) else None, "sesgo_h": r(err.mean(), 2) if len(err) else None, "horas_comparadas": int(len(err))}
+
+    # ---------------- banderas de pruebas de disponibilidad (SIMEM)
+    pruebas = {}
+    dias_p = pd.date_range(pd.Timestamp(corte_d - timedelta(days=DIAS_TERMICAS - 1)), pd.Timestamp(corte_d), freq="D")
+    if len(ban_ag):
+        b = ban_ag.assign(FH=pd.to_datetime(ban_ag["FechaHora"]))
+        b = b.sort_values("Version").drop_duplicates(["FH", "CodigoPlanta"], keep="last")
+        pub_p = set(b["FH"].dt.normalize())
+        bp = b[b["ValorTexto"].astype(str).str.contains("prueba programada", case=False) & ~b["ValorTexto"].astype(str).str.contains("sin pruebas", case=False)]
+        bp = bp.assign(dia=bp["FH"].dt.normalize())
+        n_pl = bp.groupby("dia")["CodigoPlanta"].nunique()
+        n_h = bp.groupby("dia").size()
+        pc = bp.groupby("CodigoPlanta").agg(horas=("FH", "size"), dias=("dia", "nunique"), ultima=("FH", "max"))
+        pcnd = pd.DataFrame()
+        if len(ban_cnd):
+            bc = ban_cnd.assign(FH=pd.to_datetime(ban_cnd["FechaHora"]))
+            bc = bc.sort_values("Version").drop_duplicates(["FH", "CodigoPlanta"], keep="last")
+            bc = bc[~bc["ValorTexto"].astype(str).str.fullmatch("SinEvento", case=False)]
+            pcnd = bc.groupby(["CodigoPlanta", "ValorTexto"]).size().unstack(fill_value=0)
+            pruebas["cnd_estados"] = {str(k): int(v) for k, v in bc["ValorTexto"].value_counts().items()}
+            pruebas["cnd_ultima"] = fecha(bc["FH"].max()) if len(bc) else None
+            pruebas["cnd_desde"] = fecha(corte_d - timedelta(days=365))
+        codigos = sorted(set(pc.index) | set(pcnd.index))
+        info = rec.drop_duplicates("Code").set_index("Code")
+        pruebas.update({
+            "x": [d.strftime("%Y-%m-%d") for d in dias_p],
+            "n_plantas": [int(n_pl.get(d, 0)) if d in pub_p else None for d in dias_p],
+            "horas": [int(n_h.get(d, 0)) if d in pub_p else None for d in dias_p],
+            "plantas": [{"c": c, "n": str(info["Name"].get(c, c)), "ag": nombres.get(str(info["CompanyCode"].get(c, "")), str(info["CompanyCode"].get(c, ""))),
+                         "tec": str(info["tec"].get(c, "Sin clasificar")),
+                         "horas": int(pc["horas"].get(c, 0)), "dias": int(pc["dias"].get(c, 0)),
+                         "ultima": fecha(pc["ultima"].get(c)) if c in pc.index else None,
+                         "cnd": {str(k): int(v) for k, v in (pcnd.loc[c].items() if c in pcnd.index else []) if v}} for c in codigos],
+        })
 
     # ---------------- UPME
     U = {e: (u.set_index(u["Date"].dt.to_period("M"))["valor"] * GWH) if len(u) else pd.Series(dtype=float) for e, u in upme.items()}
@@ -731,6 +864,9 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
         "reciente": reciente,
         "termicas": termicas,
         "rest_diario": rest_diario,
+        "sicep": sicep,
+        "cnd": cnd,
+        "pruebas": pruebas,
         "agentes": agentes_x,
         "generadores": {"ranking": rk_gen, "hhi": r(hhi, 0), "cr3": r(cr3, 1), "grupos": top_grupos},
         "bolsa": {"x": X12, "gwh": serie(CBS, idx12, 0), "cop": serie(CBC, idx12, 1), "compradores": rk_cb, "vendedores": rk_vb},

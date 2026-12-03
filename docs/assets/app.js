@@ -12,7 +12,7 @@
   let D = null;
   const S = { periodo: +(leer("mem-periodo") || 12), unidad: "gwh", agrupa: "tec", vistadem: "mensual", planta: null,
               ventana: +(leer("mem-ventana") || 45), plantaR: null, dia: null,
-              vterm: +(leer("mem-vterm") || 90) };
+              vterm: +(leer("mem-vterm") || 90), hsicep: +(leer("mem-hsicep") || 24) };
   const ESC_DASH = { PrecEsca: "6 4", PrecEscaAct: "10 5", PrecEscaMarg: "2 4", PrecEscaPon: "6 3 2 3", PrecEscaSup: "4 6", PrecEscaInf: "8 3" };
   const ESC_COLOR = { PrecEsca: "--rojo", PrecEscaAct: "--ambar", PrecEscaMarg: "--navy", PrecEscaPon: "--verde", PrecEscaSup: "--celeste", PrecEscaInf: "--gris-suave" };
   const TEC_COLOR = { "Hidráulica": "--azul", "Térmica": "--navy", "Solar": "--verde", "Eólica": "--celeste", "Cogeneración": "--gris-suave" };
@@ -444,6 +444,131 @@
       filas, { orden: { k: "gen", desc: true }, vacio: "Ninguna planta térmica coincide con los filtros." });
   }
 
+  // ---------------- SIMEM: SICEP, pronóstico del CND y banderas de pruebas
+  const cifrasHTML = (cif) => cif.map(([t, v, sm]) => `<div><dt>${esc_(t)}</dt><dd>${esc_(v)}<small>${esc_(sm || "")}</small></dd></div>`).join("");
+  const promSimple = (v) => { const a = (v || []).filter(hay); return a.length ? a.reduce((p, q) => p + q, 0) / a.length : null; };
+  const opciones = (sel, valores) => {
+    if (sel.dataset.listo) return;
+    [...new Set(valores)].filter(Boolean).sort().forEach((t) => { const o = document.createElement("option"); o.value = o.textContent = t; sel.appendChild(o); });
+    sel.dataset.listo = "1";
+  };
+
+  function sicep() {
+    const Sx = D.sicep, C = paleta();
+    const ids = ["g-sicep-curva", "g-sicep-horario", "g-sicep-anual", "t-sicep-com"];
+    if (!Sx || !Sx.x) { ids.forEach((id) => G.vacio($(id), "Este dato aparecerá con la próxima actualización.")); return; }
+    const n = Math.min(S.hsicep, Sx.x.length), c = (v) => (v || []).slice(0, n);
+    const L = (nn, v, col, ex) => Object.assign({ n: nn, v, c: col, tipo: "linea" }, ex || {});
+    const pm = D.precio.mensual, ib = pm.actual.length - 1;
+    const reg = D.contratos_mercado.regulado, ir = reg.length - 1;
+    $("cap-sicep-curva").textContent = `Precio de los contratos del SICEP para el mercado regulado por mes de entrega, publicación del ${Sx.publicacion} ($/kWh)`;
+    G.dibujar($("g-sicep-curva"), { x: c(Sx.x), cero: false, dec: 1, suf: " $/kWh", series: [
+      L("SICEP: precio promedio ponderado (PPP)", c(Sx.ppp), C.azul, { grosor: 2.4 }),
+      L("SICEP: percentil 5", c(Sx.p5), C.celeste, { dash: "4 4", grosor: 1.3 }),
+      L("SICEP: percentil 95", c(Sx.p95), C.celeste, { dash: "4 4", grosor: 1.3 }),
+      L("Contratos entre agentes: PPP (SIMEM 178428)", c(Sx.bilateral_ppp), C.navy, { dash: "8 4", grosor: 1.6 }),
+      L(`Precio de bolsa promedio de ${pm.x[ib]}`, c(Sx.x).map(() => pm.actual[ib]), C.rojo, { dash: "2 3", grosor: 1.2 }),
+      L(`Contratos regulados, precio promedio de ${D.contratos_mercado.x[ir]}`, c(Sx.x).map(() => reg[ir]), C.ambar, { dash: "2 3", grosor: 1.2 })] });
+    const p12 = promSimple(Sx.ppp.slice(0, 12)), b12 = promSimple((Sx.bilateral_ppp || []).slice(0, 12));
+    $("cifras-sicep").innerHTML = cifrasHTML([
+      [`SICEP, ${Sx.x[0]}`, G.fmt(Sx.ppp[0], 1), `$/kWh; ${Sx.contratos[0] ?? "–"} contratos`],
+      ["SICEP, promedio de los 12 primeros meses", G.fmt(p12, 1), "$/kWh (promedio simple del PPP mensual)"],
+      ["Contratos entre agentes, mismos meses", G.fmt(b12, 1), "$/kWh"],
+      [`Precio de bolsa de ${pm.x[ib]}`, G.fmt(pm.actual[ib], 1), "$/kWh"]]);
+    $("hallazgo-sicep").textContent = hay(p12) && hay(b12)
+      ? `En la publicación del ${Sx.publicacion}, el precio promedio ponderado de los contratos del SICEP para los meses de ${Sx.x[0]} a ${Sx.x[Math.min(11, Sx.x.length - 1)]} promedia ${G.fmt(p12, 1)} $/kWh, ` +
+        `${G.fmt(Math.abs(p12 - b12), 1)} $/kWh ${p12 >= b12 ? "por encima" : "por debajo"} del de los contratos entre agentes y ${G.fmt(Math.abs(p12 - pm.actual[ib]), 1)} $/kWh ${p12 >= pm.actual[ib] ? "por encima" : "por debajo"} del precio de bolsa de ${pm.x[ib]}.`
+      : "";
+    const h = Sx.horario;
+    if (h) {
+      $("cap-sicep-horario").textContent = `Precio por hora de los contratos del SICEP: ${h.mes} y promedio de los ${h.meses} meses publicados ($/kWh)`;
+      G.dibujar($("g-sicep-horario"), { x: h.ppp.map((_, i) => String(i + 1)), rotuloX: "Hora", cero: false, dec: 1, suf: " $/kWh", series: [
+        L(`PPP ${h.mes}`, h.ppp, C.azul, { grosor: 2.2 }), L(`Percentil 5, ${h.mes}`, h.p5, C.celeste, { dash: "4 4" }),
+        L(`Percentil 95, ${h.mes}`, h.p95, C.celeste, { dash: "4 4" }), L(`PPP promedio de ${h.meses} meses`, h.ppp12, C.navy, { dash: "8 4", grosor: 1.6 })] });
+    } else G.vacio($("g-sicep-horario"), "SIMEM no publicó precios horarios en la última publicación.");
+    const a = Sx.anual;
+    if (a) G.dibujar($("g-sicep-anual"), { x: a.x, dec: 0, suf: "", dec2: 0, suf2: "", series: [
+      { n: "Contratos registrados", v: a.contratos, c: C.azul, tipo: "barra" }, { n: "Convocatorias adjudicadas", v: a.convocatorias, c: C.celeste, tipo: "barra" },
+      { n: "Agentes asignados (eje derecho)", v: a.agentes, c: C.navy, tipo: "linea", eje: 2, grosor: 2 }] });
+    else G.vacio($("g-sicep-anual"), "Este dato aparecerá con la próxima actualización.");
+    const com = Sx.comercializadores || [];
+    opciones($("fs-vinc"), com.map((x) => x.vinc));
+    const vinc = $("fs-vinc").value, q = $("fs-com").value.trim().toLowerCase();
+    const filas = com.filter((x) => (!vinc || x.vinc === vinc) && (!q || x.n.toLowerCase().includes(q) || x.c.toLowerCase().includes(q))).map((x) => ({
+      c: x.c, n: x.n, cod: x.c, vinc: x.vinc, p1: x.ppp[0], p12: promSimple(x.ppp), meses: x.ppp.filter(hay).length,
+      min: Math.min(...x.ppp.filter(hay)), max: Math.max(...x.ppp.filter(hay)), ct: Math.max(0, ...x.contratos.filter(hay)) }));
+    filas.forEach((f) => { if (!isFinite(f.min)) { f.min = null; f.max = null; } f.dif = hay(f.p12) && hay(p12) ? f.p12 - p12 : null; });
+    $("cap-sicep-com").textContent = `Precios de los contratos del SICEP por comercializador, ${(Sx.meses12 || [])[0] || ""} a ${(Sx.meses12 || []).slice(-1)[0] || ""} (${filas.length} comercializadores; $/kWh)`;
+    G.tabla($("t-sicep-com"), [{ k: "n", t: "Comercializador" }, { k: "cod", t: "Código SIC" }, { k: "vinc", t: "Vinculación" },
+      { k: "p1", t: `PPP ${(Sx.meses12 || [])[0] || ""}`, num: true, dec: 1 }, { k: "p12", t: "PPP 12 meses", num: true, dec: 1 },
+      { k: "dif", t: "Frente al total SICEP", num: true, dec: 1 }, { k: "min", t: "Mínimo mensual", num: true, dec: 1 },
+      { k: "max", t: "Máximo mensual", num: true, dec: 1 }, { k: "meses", t: "Meses con dato", num: true, dec: 0 }, { k: "ct", t: "Contratos (máx. mensual)", num: true, dec: 0 }],
+      filas, { orden: { k: "p12", desc: true }, vacio: com.length ? "Ningún comercializador coincide con los filtros." : "SIMEM no publicó precios por comercializador." });
+  }
+
+  function cnd() {
+    const K = D.cnd, C = paleta();
+    if (!K || !K.horas) { ["g-cnd-horas", "g-cnd-dias", "g-cnd-areas"].forEach((id) => G.vacio($(id), "Este dato aparecerá con la próxima actualización.")); return; }
+    const L = (nn, v, col, ex) => Object.assign({ n: nn, v, c: col, tipo: "linea" }, ex || {});
+    const fh = (t) => { const d = new Date(t.replace(" ", "T") + ":00"); return d.toLocaleDateString("es-CO", { weekday: "short", day: "numeric", month: "short" }) + ` ${t.slice(11)}h`; };
+    const sp = K.pron_h.reduce((a, b) => a + (b || 0), 0) / 1000;
+    const okR = K.real_h.filter(hay).length;
+    const sr = okR ? K.real_h.reduce((a, b) => a + (b || 0), 0) / 1000 : null;
+    const comp = K.pron_h.map((v, i) => (hay(v) && hay(K.real_h[i]) ? i : -1)).filter((i) => i >= 0);
+    const sp2 = comp.reduce((a, i) => a + K.pron_h[i], 0) / 1000, sr2 = comp.reduce((a, i) => a + K.real_h[i], 0) / 1000;
+    $("cap-cnd-horas").textContent = `Pronóstico del CND y demanda real por hora, ${K.semana[0]} a ${K.semana[1]} (MWh)`;
+    G.dibujar($("g-cnd-horas"), { x: K.horas.map(fh), dec: 0, suf: " MWh", cero: false, series: [
+      L("Pronóstico del CND", K.pron_h, C.navy, { dash: "6 3", grosor: 1.8 }), L("Demanda real", K.real_h, C.azul, { grosor: 2 })] });
+    $("cifras-cnd").innerHTML = cifrasHTML([
+      ["Pronóstico del CND, semana", G.fmt(sp, 1), `GWh; ${K.semana[0]} a ${K.semana[1]}`],
+      ["Demanda real, mismas horas", comp.length ? G.fmt(sr2, 1) : "–", comp.length ? `GWh en ${comp.length} de ${K.horas.length} horas` : "sin dato publicado"],
+      ["Pronóstico − real, mismas horas", comp.length ? (sp2 >= sr2 ? "+" : "−") + G.fmt(Math.abs((sp2 - sr2) / sr2 * 100), 2) : "–", "%"],
+      [`Error absoluto medio por hora, ${K.horas_comparadas} horas`, hay(K.mape_h) ? G.fmt(K.mape_h, 2) : "–", "% (14 semanas)"]]);
+    $("hallazgo-cnd").textContent = comp.length
+      ? `Entre el ${K.semana[0]} y el ${K.semana[1]} el CND pronosticó ${G.fmt(sp2, 1)} GWh para las ${comp.length} horas con demanda real publicada, que fue ${G.fmt(sr2, 1)} GWh ` +
+        `(${sp2 >= sr2 ? "+" : "−"}${G.fmt(Math.abs((sp2 - sr2) / sr2 * 100), 2)}%). En las últimas 14 semanas el pronóstico se desvió en promedio ${G.fmt(K.mape_h, 2)}% por hora (sesgo ${K.sesgo_h >= 0 ? "+" : "−"}${G.fmt(Math.abs(K.sesgo_h), 2)}%). Demanda real: ${K.fuente_real}.`
+      : `SIMEM publicó el pronóstico del CND hasta el ${K.semana[1]}; la demanda real de esas horas aún no está publicada.`;
+    const dv = K.dias.map((_, i) => (hay(K.pron_d[i]) && hay(K.real_d[i]) && K.real_d[i] ? ((K.pron_d[i] - K.real_d[i]) / K.real_d[i]) * 100 : null));
+    $("cap-cnd-dias").textContent = `Pronóstico del CND y demanda real por día, ${K.dias.length} días (GWh) y desviación del pronóstico (%)`;
+    G.dibujar($("g-cnd-dias"), { x: K.dias, fechas: true, cero: false, dec: 1, suf: " GWh", dec2: 2, suf2: "%", series: [
+      L("Pronóstico del CND", K.pron_d, C.navy, { dash: "6 3", grosor: 1.6 }), L("Demanda real", K.real_d, C.azul, { grosor: 2 }),
+      { n: "Desviación del pronóstico (eje derecho)", v: dv, c: C.rojo, tipo: "barra", eje: 2 }] });
+    const ar = Object.entries(K.areas || {}).sort((a, b) => b[1] - a[1]), tot = ar.reduce((a, [, v]) => a + v, 0);
+    $("cap-cnd-areas").textContent = `Pronóstico de la semana por área operativa (GWh; ${K.semana[0]} a ${K.semana[1]})`;
+    G.horizontal($("g-cnd-areas"), ar.map(([a, v]) => ({ nombre: a, valor: v, color: C.azul, texto: `${G.fmt(v, 1)} GWh (${G.fmt(v / tot * 100, 1)}%)` })), { csvValor: "Pronóstico (GWh)" });
+  }
+
+  function pruebas() {
+    const P = D.pruebas, C = paleta();
+    if (!P || !P.x) { ["g-pruebas-dia", "t-pruebas"].forEach((id) => G.vacio($(id), "Este dato aparecerá con la próxima actualización.")); return; }
+    const pl = P.plantas || [];
+    opciones($("fp-tec"), pl.map((p) => p.tec));
+    const tec = $("fp-tec").value, q = $("fp-buscar").value.trim().toLowerCase();
+    let u = P.n_plantas.length - 1; while (u >= 0 && !hay(P.n_plantas[u])) u--;
+    const dia = u >= 0 ? new Date(P.x[u] + "T12:00").toLocaleDateString("es-CO", { day: "numeric", month: "long" }) : "";
+    const conPrueba = pl.filter((p) => p.horas > 0);
+    const estados = Object.entries(P.cnd_estados || {}).map(([k, v]) => `${k}: ${G.fmt(v, 0)} h`).join("; ");
+    $("cifras-pruebas").innerHTML = cifrasHTML([
+      [`Plantas con prueba programada el ${dia}`, u >= 0 ? G.fmt(P.n_plantas[u], 0) : "–", `${G.fmt(P.horas[u], 0)} horas`],
+      [`Plantas con prueba programada en ${P.x.length} días`, G.fmt(conPrueba.length, 0), `${G.fmt(conPrueba.reduce((a, p) => a + p.horas, 0), 0)} horas`],
+      ["Último registro de prueba programada por el CND", P.cnd_ultima || "–", P.cnd_ultima ? "" : `sin registros desde ${P.cnd_desde || ""}`]]);
+    $("hallazgo-pruebas").textContent = u >= 0
+      ? `El ${dia} ${P.n_plantas[u] === 1 ? "una planta tenía" : `${P.n_plantas[u]} plantas tenían`} prueba de disponibilidad programada por el agente.` +
+        (estados ? ` En el último año, las horas con bandera del CND fueron: ${estados}.` : " En el último año SIMEM no publica horas con prueba programada por el CND distintas de “sin evento”.")
+      : "";
+    $("cap-pruebas-dia").textContent = `Plantas con prueba de disponibilidad programada por día, últimos ${P.x.length} días`;
+    G.dibujar($("g-pruebas-dia"), { x: P.x, fechas: true, dec: 0, suf: " plantas", dec2: 0, suf2: " h", series: [
+      { n: "Plantas con prueba programada", v: P.n_plantas, c: C.azul, tipo: "barra" },
+      { n: "Horas con prueba (eje derecho)", v: P.horas, c: C.navy, tipo: "linea", eje: 2, grosor: 1.4 }] });
+    const filas = pl.filter((p) => (!tec || p.tec === tec) && coincide(p, q)).map((p) => ({ c: p.c, n: p.n, ag: p.ag, tec: p.tec, horas: p.horas, dias: p.dias,
+      ultima: p.ultima || "", cnd: Object.entries(p.cnd || {}).map(([k, v]) => `${k} (${v} h)`).join(", "), hc: Object.values(p.cnd || {}).reduce((a, b) => a + b, 0) }));
+    $("cap-pruebas").textContent = `Plantas con banderas de pruebas (${filas.length})`;
+    G.tabla($("t-pruebas"), [{ k: "n", t: "Planta" }, { k: "ag", t: "Agente" }, { k: "tec", t: "Tecnología" },
+      { k: "dias", t: `Días con prueba del agente (${P.x.length} días)`, num: true, dec: 0 }, { k: "horas", t: "Horas con prueba del agente", num: true, dec: 0 },
+      { k: "ultima", t: "Última hora con prueba del agente" }, { k: "hc", t: "Horas con bandera del CND (último año)", num: true, dec: 0 }, { k: "cnd", t: "Estados de la bandera del CND" }],
+      filas, { orden: { k: "horas", desc: true }, vacio: pl.length ? "Ninguna planta coincide con los filtros." : "SIMEM no publicó pruebas en la ventana." });
+  }
+
   // ---------------- gráficos
   function graficos() {
     const C = paleta();
@@ -555,6 +680,9 @@
 
     agentes(C);
     termicas();
+    sicep();
+    cnd();
+    pruebas();
     reciente();
 
     const b = D.bolsa;
@@ -598,6 +726,7 @@
     document.querySelectorAll("[data-vistadem]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.vistadem === S.vistadem)));
     document.querySelectorAll("[data-ventana]").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.ventana === S.ventana)));
     document.querySelectorAll("[data-vterm]").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.vterm === S.vterm)));
+    document.querySelectorAll("[data-hsicep]").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.hsicep === S.hsicep)));
   }
   function marcarTema() {
     const oscuro = document.documentElement.dataset.tema === "oscuro";
@@ -618,6 +747,11 @@
     ["fd-tec", "fd-buscar"].forEach((id) => $(id).addEventListener("input", () => D && tablaDisponibilidad()));
     ["fr-tec", "fr-buscar"].forEach((id) => $(id).addEventListener("input", () => D && reciente()));
     ["ft-comb", "ft-buscar"].forEach((id) => $(id).addEventListener("input", () => D && termicas()));
+    ["fs-vinc", "fs-com"].forEach((id) => $(id).addEventListener("input", () => D && sicep()));
+    ["fp-tec", "fp-buscar"].forEach((id) => $(id).addEventListener("input", () => D && pruebas()));
+    document.querySelectorAll("[data-hsicep]").forEach((b) => b.addEventListener("click", () => {
+      S.hsicep = +b.dataset.hsicep; guardar("mem-hsicep", S.hsicep); marcarPeriodo(); if (D) sicep();
+    }));
     document.querySelectorAll("[data-vterm]").forEach((b) => b.addEventListener("click", () => {
       S.vterm = +b.dataset.vterm; guardar("mem-vterm", S.vterm); marcarPeriodo(); if (D) termicas();
     }));
@@ -655,6 +789,7 @@
   if (![3, 6, 12].includes(S.periodo)) S.periodo = 12;
   if (![15, 30, 45].includes(S.ventana)) S.ventana = 45;
   if (![30, 60, 90].includes(S.vterm)) S.vterm = 90;
+  if (![12, 24, 60].includes(S.hsicep)) S.hsicep = 24;
   marcarPeriodo(); marcarTema(); controles();
   fetch("data/mem.json", { cache: "no-cache" })
     .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
