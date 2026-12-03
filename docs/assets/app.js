@@ -2,6 +2,7 @@
 (function () {
   const $ = (id) => document.getElementById(id);
   const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const esc_ = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento: solo esta visita */ } };
   const leer = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const ESTADO = { verde: "--verde", ambar: "--ambar", rojo: "--rojo", gris: "--gris-suave" };
@@ -57,9 +58,22 @@
 
   function textos() {
     const m = D.meta;
-    $("titular-principal").textContent = D.titulares.tablero;
-    $("contexto").textContent = `Mercado de Energía Mayorista de Colombia, ${m.mes_largo}. Series diarias hasta el ${m.corte_diario}; ` +
-      `transacciones hasta el ${m.corte_tx}.`;
+    // titular: el último día con precio de bolsa publicado; debajo, cifras del último mes con transacciones
+    const pdx = D.precio.diario.x, pdv = D.precio.diario.bolsa;
+    let kp = pdv.length - 1; while (kp >= 0 && (pdv[kp] === null || pdv[kp] === undefined)) kp--;
+    const corto = (f) => new Date(f + "T12:00").toLocaleDateString("es-CO", { day: "numeric", month: "long" });
+    $("titular-principal").textContent = kp >= 0 ? `Bolsa a ${G.fmt(pdv[kp], 0)} $/kWh el ${corto(pdx[kp])}` : D.titulares.tablero;
+    const ult = (v) => { for (let i = (v || []).length - 1; i >= 0; i--) if (v[i] !== null && v[i] !== undefined) return i; return -1; };
+    const em = D.embalses, ie = ult(em.actual), pm = D.precio.mensual, ip = ult(pm.actual), dm = D.demanda, id = ult(dm.var);
+    const kEsc = (D.precio.kpis || []).find((x) => /escasez/i.test(x.rotulo));
+    const cifras = [
+      ip >= 0 && [`Precio de bolsa promedio, ${pm.x[ip]}`, G.fmt(pm.actual[ip], 0), "$/kWh"],
+      kEsc && [`Bolsa ÷ precio de escasez (PrecEsca), ${m.mes}`, kEsc.valor, "%"],
+      ie >= 0 && [`Volumen útil de los embalses, ${corto(em.x[ie])}`, G.fmt(em.actual[ie], 1), "%"],
+      id >= 0 && [`Demanda del SIN, ${dm.x[id]} frente al año anterior`, (dm.var[id] > 0 ? "+" : dm.var[id] < 0 ? "−" : "") + G.fmt(Math.abs(dm.var[id]), 1), "%"],
+    ].filter(Boolean);
+    $("portada-cifras").innerHTML = cifras.map(([t, v, u]) => `<div><dt>${esc_(t)}</dt><dd>${esc_(v)}<small>${esc_(u)}</small></dd></div>`).join("");
+    $("contexto").textContent = `Datos de XM: diarios hasta el ${m.corte_diario}; transacciones hasta el ${m.corte_tx}.`;
     document.querySelectorAll("[data-titular]").forEach((h) => { if (h.id !== "hallazgo-agentes") h.textContent = D.titulares[h.dataset.titular] || ""; });
     $("pie-texto").textContent = `Fuente: XM, API Sinergox (servapibi.xm.com.co) y SIMEM (simem.co). Periodo disponible: ${m.periodo}. ` +
       `Actualizado automáticamente el ${m.generado}, hora de Colombia.`;

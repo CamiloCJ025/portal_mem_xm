@@ -209,3 +209,10 @@ button, select, input { font: inherit; color: inherit; }
 .boton:hover { border-color: var(--azul); }
 .boton:focus-visible, .dia__acciones select:focus-visible { outline: 2px solid var(--azul); outline-offset: 2px; }
 .proposito { margin: -.4rem 0 1.4rem; max-width: 72ch; color: var(--gris); font-size: .95rem; }
+
+/* ---------- cifras de la portada */
+.portada__cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 0 1.5rem; margin: 1.4rem 0 .9rem; padding: 0; border-top: 1px solid var(--linea); }
+.portada__cifras div { padding: .9rem 0 .2rem; }
+.portada__cifras dt { font-size: .82rem; color: var(--gris); }
+.portada__cifras dd { margin: .2rem 0 0; font-size: 1.7rem; line-height: 1.1; font-weight: 600; color: var(--navy); }
+.portada__cifras dd small { margin-left: .3rem; font-size: .85rem; font-weight: 500; color: var(--gris); }
