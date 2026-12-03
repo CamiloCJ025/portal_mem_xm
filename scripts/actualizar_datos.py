@@ -235,8 +235,7 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
     rsa = xm.horaria("RestSinAliv", "Sistema", ext, fin)
     dreal = {k: xm.horaria(m, "Sistema", ext, fin) for k, m in (("total", "DemaReal"), ("reg", "DemaRealReg"), ("noreg", "DemaRealNoReg"))}
     gidea_s = xm.horaria("GeneIdea", "Sistema", ext, fin)
-    ccreg = xm.horaria("CompContEnerReg", "Sistema", ext, fin)
-    ccnoreg = xm.horaria("CompContEnerNoReg", "Sistema", ext, fin)
+
 
     log.info("Listados, agentes y recursos…")
     agentes, recursos = xm.listado("ListadoAgentes"), xm.listado("ListadoRecursos")
@@ -292,11 +291,13 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
     DCOM, CBS, VCS = (mensual(x, escala=GWH, completo=True) for x in (dcom, cbs, vcs))
     CBC = mensual(cbc, escala=MILMILL, completo=True)
     APO, MED = mensual(apo, escala=GWH, completo=True), mensual(med, escala=GWH, completo=True)
-    CAR = {k: mensual(v, escala=MILMILL, completo=True) for k, v in cargos.items()}
+    # DesvMoneda no se publica todos los días: el mes suma los días publicados (se informa cuántos)
+    CAR = {k: mensual(v, escala=MILMILL, completo=(k != "desv")) for k, v in cargos.items()}
+    desv_dias = cargos["desv"].groupby(cargos["desv"]["Date"].dt.to_period("M"))["Date"].nunique() if len(cargos["desv"]) else pd.Series(dtype=float)
     cb_com = tx["cb"][tx["cb"]["codigo"].map(actividad).fillna("").str.startswith("COMERCIALIZ")]
     cb_com.attrs["metrica"] = "CompBolsNaciEner (comercializadores)"
     EXP = mensual(cb_com, "gwh", completo=True) / DCOM * 100
-    CCR, CCN = mensual(ccreg, escala=GWH, completo=True), mensual(ccnoreg, escala=GWH, completo=True)
+
     COB = 100 - EXP
 
     def vm(s, p=mf):        # valor del mes y variaciones m/m, a/a
@@ -572,7 +573,7 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
         "aportes": f"Aportes al {fnum(a_mes)}% de la media histórica en {mtxt}; {bajo_media} de los últimos {n_apo} meses con dato estuvieron por debajo de la media",
         "generacion": f"El SIN generó {fnum(g_tot / 1000, 1)} TWh en 12 meses, {signo(g_var)} anual: térmica {fnum(termica)}%, "
                       f"solar y eólica {fnum(fncer, 1)}%",
-        "generadores": f"Los 3 mayores grupos empresariales concentran {fnum(cr3)}% de la generación (HHI {fnum(hhi)}); "
+        "generadores": f"Los 3 mayores grupos por prefijo de código SIC concentran {fnum(cr3)}% de la generación (HHI {fnum(hhi)}); "
                        f"{top_grupos[0]['grupo']} lidera con {fnum(top_grupos[0]['part'], 1)}%" if top_grupos else "Sin datos de generación por agente",
         "bolsa": f"Compras en bolsa por {fnum(cbm)} GWh (${fnum(CBC.get(mf, np.nan))} mil millones) en {mtxt}, {signo(cb_aa)} anual",
         "contratos": (f"En {mtxt}, las compras en bolsa de los comercializadores equivalen al {fnum(EXP.get(mf, np.nan), 1)}% de la demanda comercial; "
@@ -660,6 +661,7 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
         "disponibilidad": {"x": X12, "tecnologias": {t: serie(disp_tec[t], idx12, 0) for t in disp_tec.columns},
                            "plantas": plantas_disp, "cap_fecha": cap_fecha},
         "restricciones": {"x": X12, "rest": serie(CAR["rest"], idx12, 1), "desv": serie(CAR["desv"], idx12, 1), "agc": serie(CAR["agc"], idx12, 1),
+                          "desv_dias": [int(desv_dias.get(p, 0)) for p in idx12],
                           "unitario": [r(CAR["rest"].get(p, np.nan) * 1000 / DCOM.get(p, np.nan), 2) for p in idx12]},
         "embalses": {"x": [d.strftime("%Y-%m-%d") for d in edia["Date"]], "actual": [r(v, 1) for v in edia["pct"]], "anterior": edia_aa,
                      "agentes": emb_rank, "condicion": condicion, "condicion_fecha": cond_fecha},
@@ -672,7 +674,6 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
         "generadores": {"ranking": rk_gen, "hhi": r(hhi, 0), "cr3": r(cr3, 1), "grupos": top_grupos},
         "bolsa": {"x": X12, "gwh": serie(CBS, idx12, 0), "cop": serie(CBC, idx12, 1), "compradores": rk_cb, "vendedores": rk_vb},
         "contratos": {"x": X12, "ventas": serie(VCS, idx12, 0), "demanda": serie(DCOM, idx12, 0), "cobertura": serie(COB, idx12, 1),
-                      "compras_reg": serie(CCR, idx12, 0), "compras_noreg": serie(CCN, idx12, 0),
                       "bolsa_com": [r(EXP.get(p, np.nan) * DCOM.get(p, np.nan) / 100, 0) for p in idx12],
                       "vendedores": rk_vc},
     }

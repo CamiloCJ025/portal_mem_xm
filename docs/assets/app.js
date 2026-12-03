@@ -466,10 +466,8 @@
       B("Energía comprada en bolsa (GWh)", M(b.gwh), C.azul), L("Valor (miles de millones de COP, eje derecho)", M(b.cop), C.navy, { eje: 2 })] });
     const c = D.contratos;
     G.dibujar($("g-cobertura"), { x: M(c.x), apiladas: true, dec: 0, suf: " GWh", dec2: 1, suf2: "%", series: [
-      ...(c.compras_reg ? [B("Compras en contratos, mercado regulado", M(c.compras_reg), C.azul),
-                           B("Compras en contratos, mercado no regulado", M(c.compras_noreg), C.celeste)] : []),
+      B("Demanda comercial no comprada en bolsa por comercializadores", M(c.demanda).map((v, i) => (v === null || M(c.bolsa_com || [])[i] == null ? null : v - M(c.bolsa_com)[i])), C.azul),
       B("Compras en bolsa de comercializadores", M(c.bolsa_com || []), C.claro),
-      L("Demanda comercial", M(c.demanda), C.navy, { grosor: 2 }),
       L("Cobertura: 100% − compras en bolsa de comercializadores ÷ demanda comercial (eje derecho)", M(c.cobertura), C.rojo, { eje: 2, dash: true })] });
 
     const rt = D.rest_tarifa;
@@ -480,6 +478,9 @@
         L("Precio de bolsa", M(rt.bolsa), C.navy, { grosor: 2.2 })] });
     } else G.vacio($("g-rest-tarifa"), "Este dato aparecerá con la próxima actualización.");
     const r = D.restricciones;
+    const dd = ultimos(r.desv_dias || []).map((n, i) => `${M(r.x)[i]}: ${n}`).filter((t) => !t.endsWith(": 0"));
+    $("cap-cargos").textContent = "Restricciones aliviadas, desviaciones y AGC (miles de millones de COP)" +
+      (r.desv_dias ? `. Días con desviaciones publicadas: ${dd.join(", ")}` : "");
     G.dibujar($("g-cargos"), { x: M(r.x), apiladas: true, dec: 1, suf: " miles de millones de COP", series: [
       B("Restricciones aliviadas", M(r.rest), C.azul), B("Desviaciones", M(r.desv), C.celeste), B("AGC", M(r.agc), C.navy)] });
   }
