@@ -32,6 +32,7 @@ RAIZ = Path(__file__).resolve().parents[1]
 SALIDA = RAIZ / "docs" / "data"
 GWH = 1e-6          # kWh -> GWh
 DIAS_RECIENTES = 45  # ventana de la sección de datos diarios recientes
+DIAS_TERMICAS = 92   # ventana del seguimiento diario a la generación térmica (como el informe de XM)
 MILMILL = 1e-9      # COP -> miles de millones
 
 # ---------------------------------------------------------------------- configuración
@@ -263,16 +264,23 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
     cap = xm.diaria("CapEfecNeta", "Recurso", fin - timedelta(days=6), fin)
     log.info("Últimos %s días por recurso…", DIAS_RECIENTES)
     d_ini = corte_d - timedelta(days=DIAS_RECIENTES - 1)
-    disp_r = xm.horaria("DispoReal", "Recurso", d_ini, corte_d, "mean")    # kW, promedio de las horas reportadas en el día
-    gen_r = xm.horaria("Gene", "Recurso", d_ini, corte_d)                  # kWh del día
+    t_ini = corte_d - timedelta(days=DIAS_TERMICAS - 1)                    # las series por recurso cubren también el seguimiento térmico
+    disp_r = xm.horaria("DispoReal", "Recurso", t_ini, corte_d, "mean")    # kW, promedio de las horas reportadas en el día
+    gen_r = xm.horaria("Gene", "Recurso", t_ini, corte_d)                  # kWh del día
+    log.info("Seguimiento térmico: ideal, programada, fuera de mérito, ENFICC, OEF y capacidad…")
+    gid_r = xm.horaria("GeneIdea", "Recurso", t_ini, corte_d)
+    gpd_r = xm.horaria("GeneProgDesp", "Recurso", t_ini, corte_d)
+    gfm_r = xm.horaria("GeneFueraMerito", "Recurso", t_ini, corte_d)
+    enf_r = xm.diaria("ENFICC", "Recurso", t_ini, corte_d)
+    oef_r = xm.diaria("ObligEnerFirme", "Recurso", t_ini, corte_d)
+    cap_t = xm.diaria("CapEfecNeta", "Recurso", t_ini, corte_d)
+    ppp = xm.diaria("PPPrecBolsNaci", "Sistema", ext, corte_d)
     seg_r = xm.horaria("GeneSeguridad", "Recurso", d_ini, corte_d)         # kWh del día
     cap_r = xm.diaria("CapEfecNeta", "Recurso", corte_d - timedelta(days=6), corte_d)
     ph = xm.horas("PrecBolsNaci", "Sistema", d_ini, corte_d)               # $/kWh por hora
     mo = xm.horas("MaxPrecOferNal", "Sistema", d_ini, corte_d)             # máximo precio de oferta nacional por hora
     gh = xm.horas("Gene", "Sistema", d_ini, corte_d)                       # kWh por hora
-    ofe = xm.diaria("PrecOferDesp", "Recurso", d_ini, corte_d)             # $/kWh, precio de oferta de despacho
-    if ofe.empty:
-        ofe = xm.horaria("PrecOferDesp", "Recurso", d_ini, corte_d, "mean")
+    ofe = xm.horaria("PrecOferDesp", "Recurso", d_ini, corte_d, "mean")   # $/kWh, promedio de las horas del día
     emb_ag = pd.merge(xm.diaria("VoluUtilDiarEner", "Embalse", corte_d - timedelta(days=6), corte_d).rename(columns={"valor": "vol"}),
                       xm.diaria("CapaUtilDiarEner", "Embalse", corte_d - timedelta(days=6), corte_d).rename(columns={"valor": "cap"}),
                       on=["Date", "codigo"])
@@ -548,6 +556,52 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
         "con_ofertas": bool(len(ofe)),
     }
 
+    # ---------------- seguimiento diario a la generación térmica despachada centralmente
+    cod_t = set(rec.loc[rec["tec"] == "Térmica", "Code"])
+    dias_t = pd.date_range(pd.Timestamp(t_ini), pd.Timestamp(corte_d), freq="D")
+    term = lambda df: df[df["codigo"].isin(cod_t)] if len(df) else df
+    gt_, gi_, gp_, gf_, dp_, en_, oe_, ca_ = (term(x) for x in (gen_r, gid_r, gpd_r, gfm_r, disp_r, enf_r, oef_r, cap_t))
+    def dia_sum(df, esc=GWH, dec=1):
+        if not len(df):
+            return [None] * len(dias_t)
+        return [r(v * esc, dec) for v in df.groupby("Date")["valor"].sum(min_count=1).reindex(dias_t).values]
+    def dia_n(df):                       # recursos con valor > 0 en el día; vacío si XM no publicó el día
+        if not len(df):
+            return [None] * len(dias_t)
+        pub = set(df["Date"])
+        n = df[df["valor"] > 0].groupby("Date")["codigo"].nunique()
+        return [int(n.get(d, 0)) if d in pub else None for d in dias_t]
+    gtf = gt_.merge(rec[["Code", "fuente"]], left_on="codigo", right_on="Code", how="left")
+    por_comb = ({f: [r(v * GWH, 2) for v in fila] for f, fila in
+                 gtf.groupby(["fuente", "Date"])["valor"].sum().unstack().reindex(columns=dias_t).iterrows()} if len(gtf) else {})
+    real_t, fm_t = dia_sum(gt_, dec=2), dia_sum(gf_, dec=2)
+    pl_t = []
+    for c in sorted(set(gt_["codigo"]) | set(gi_["codigo"]) | set(gf_["codigo"]) if len(gt_) else []):
+        serie_pl = lambda df, esc=GWH, dec=3: ([r(v * esc, dec) for v in df[df["codigo"] == c].groupby("Date")["valor"].sum(min_count=1).reindex(dias_t).values]
+                                             if len(df) else [None] * len(dias_t))
+        pl_t.append({"c": c, "n": str(info["Name"].get(c, c)), "ag": nombres.get(str(info["CompanyCode"].get(c, "")), str(info["CompanyCode"].get(c, ""))),
+                     "comb": str(info["fuente"].get(c, "")), "gen": serie_pl(gt_), "ideal": serie_pl(gi_), "fm": serie_pl(gf_), "prog": serie_pl(gp_)})
+    termicas = {
+        "x": [d.strftime("%Y-%m-%d") for d in dias_t],
+        "real": real_t, "por_combustible": por_comb, "ideal": dia_sum(gi_, dec=2), "programada": dia_sum(gp_, dec=2),
+        "fuera_merito": fm_t, "merito": [r(a - b, 2) if a is not None and b is not None else None for a, b in zip(real_t, fm_t)],
+        "disponibilidad": dia_sum(dp_, 24 / 1e6, 1), "capacidad": dia_sum(ca_, 24 / 1e6, 1),
+        "enficc": dia_sum(en_, dec=1), "oef": dia_sum(oe_, dec=1),
+        "n_generando": dia_n(gt_), "n_fuera_merito": dia_n(gf_), "n_ideal": dia_n(gi_), "n_disponibles": dia_n(dp_),
+        "n_registradas": int(ca_[ca_["valor"] > 0]["codigo"].nunique()) if len(ca_) else None,
+        "plantas": pl_t,
+    }
+
+    # ---------------- precio de bolsa ponderado y costo unitario de restricciones, diarios
+    rest_d = cargos["rest"].groupby("Date")["valor"].sum(min_count=1)
+    dcom_d = dcom.groupby("Date")["valor"].sum(min_count=1)
+    cu_d = (rest_d / dcom_d).dropna()                                   # COP / kWh
+    dias_rd = pd.date_range(d13, pd.Timestamp(corte_d), freq="D")
+    ppp_d = ppp.groupby("Date")["valor"].mean() if len(ppp) else pd.Series(dtype=float)
+    rest_diario = {"x": [d.strftime("%Y-%m-%d") for d in dias_rd], "ppp": [r(v, 1) for v in ppp_d.reindex(dias_rd).values],
+                   "costo_unitario": [r(v, 2) for v in cu_d.reindex(dias_rd).values],
+                   "ultimo_costo": fecha(cu_d.index.max()) if len(cu_d) else None, "ultimo_ppp": fecha(ppp_d.index.max()) if len(ppp_d) else None}
+
     # ---------------- titulares (mismo tono que el informe)
     def signo(v, dec=1, u="%"):
         return fvar(v, dec, u) or "sin comparativo"
@@ -670,6 +724,8 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
         "generacion": {"x": X12, "fuentes": {f: serie(gf[f], idx12, 0) for f in fuentes},
                        "participacion": {f: r(part.get(f, 0), 1) for f in fuentes}},
         "reciente": reciente,
+        "termicas": termicas,
+        "rest_diario": rest_diario,
         "agentes": agentes_x,
         "generadores": {"ranking": rk_gen, "hhi": r(hhi, 0), "cr3": r(cr3, 1), "grupos": top_grupos},
         "bolsa": {"x": X12, "gwh": serie(CBS, idx12, 0), "cop": serie(CBC, idx12, 1), "compradores": rk_cb, "vendedores": rk_vb},

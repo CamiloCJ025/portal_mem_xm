@@ -299,6 +299,41 @@
         <div id="t-seguridad" class="tabla"></div>
         <p class="fuente">Fuente: XM Sinergox: GeneSeguridad por recurso; nombre, agente y tecnología según ListadoRecursos y ListadoAgentes.</p>
       </figure>
+      <div class="bloque" id="termicas">
+        <h3>Seguimiento a la generación térmica despachada centralmente</h3>
+        <p class="proposito">Para ver cuántas térmicas están generando, cuánto de esa generación es fuera de mérito y cómo se compara con la generación ideal, la programación, la disponibilidad y las obligaciones de energía firme.</p>
+        <p class="hallazgo hallazgo--menor" id="hallazgo-termicas"></p>
+        <form class="filtros" onsubmit="return false">
+          <div class="filtros__grupo"><span class="filtros__rotulo">Ventana</span>
+            <div class="segmentado segmentado--chico" role="group" aria-label="Días del seguimiento térmico"><button type="button" data-vterm="30">30 días</button><button type="button" data-vterm="60">60 días</button><button type="button" data-vterm="90">90 días</button></div></div>
+          <label>Combustible<select id="ft-comb"><option value="">Todos</option></select></label>
+          <label class="filtros__buscar">Buscar planta o agente<input type="search" id="ft-buscar" placeholder="Nombre de la planta o del agente" autocomplete="off"></label>
+        </form>
+        <dl class="cifras cifras--fila" id="cifras-termicas"></dl>
+        <figure class="grafico">
+          <div class="grafico__cabeza"><figcaption id="cap-t-seguimiento">Generación térmica diaria por combustible frente a programación, disponibilidad, capacidad, ENFICC y OEF (GWh-día)</figcaption><button type="button" class="enlace" data-csv="g-t-seguimiento">Descargar CSV</button></div>
+          <div id="g-t-seguimiento" class="lienzo"></div>
+          <p class="fuente">Fuente: XM Sinergox, por recurso térmico (tipo según ListadoRecursos): Gene, GeneProgDesp, DispoReal, CapEfecNeta, ENFICC y ObligEnerFirme. Disponibilidad y capacidad en GWh-día = MW × 24 h.</p>
+        </figure>
+        <div class="rejilla rejilla--dos">
+          <figure class="grafico">
+          <div class="grafico__cabeza"><figcaption id="cap-t-merito">Generación térmica real (en mérito y fuera de mérito) frente a la ideal (GWh-día)</figcaption><button type="button" class="enlace" data-csv="g-t-merito">Descargar CSV</button></div>
+          <div id="g-t-merito" class="lienzo"></div>
+          <p class="fuente">Fuente: XM Sinergox, por recurso térmico: Gene, GeneIdea y GeneFueraMerito. En mérito = generación real − generación fuera de mérito. % en mérito = en mérito ÷ real.</p>
+        </figure>
+          <figure class="grafico">
+          <div class="grafico__cabeza"><figcaption id="cap-t-conteo">Número de plantas térmicas por día</figcaption><button type="button" class="enlace" data-csv="g-t-conteo">Descargar CSV</button></div>
+          <div id="g-t-conteo" class="lienzo"></div>
+          <p class="fuente">Fuente: XM Sinergox, por recurso térmico: plantas con valor mayor que cero en Gene, GeneIdea, GeneFueraMerito y DispoReal cada día.</p>
+        </figure>
+        </div>
+        <figure class="grafico">
+          <div class="grafico__cabeza"><figcaption id="cap-t-tabla">Plantas térmicas en la ventana</figcaption><button type="button" class="enlace" data-csv="t-termicas">Descargar CSV</button></div>
+          <p class="ayuda">Clic en un encabezado para ordenar. La tabla usa los filtros de combustible y búsqueda de arriba.</p>
+          <div id="t-termicas" class="tabla tabla--alta"></div>
+          <p class="fuente">Fuente: XM Sinergox, por recurso térmico: Gene, GeneIdea, GeneFueraMerito y GeneProgDesp; agente según ListadoAgentes y combustible según ListadoRecursos.</p>
+        </figure>
+      </div>
       <p class="hallazgo hallazgo--menor" data-titular="tecnologia"></p>
       <div class="rejilla rejilla--lateral">
         <figure class="grafico">
@@ -418,7 +453,12 @@
       <p class="proposito">Para ver cuánto cuestan las restricciones y otros cargos del sistema y cuánto representan por kWh de demanda.</p>
       <p class="hallazgo" data-titular="rest_tarifa"></p>
       <figure class="grafico">
-          <div class="grafico__cabeza"><figcaption>Precio de bolsa frente a restricciones por kWh de demanda comercial ($/kWh)</figcaption><button type="button" class="enlace" data-csv="g-rest-tarifa">Descargar CSV</button></div>
+          <div class="grafico__cabeza"><figcaption id="cap-rest-diario">Precio de bolsa nacional ponderado y costo unitario de restricciones, diario ($/kWh)</figcaption><button type="button" class="enlace" data-csv="g-rest-diario">Descargar CSV</button></div>
+          <div id="g-rest-diario" class="lienzo"></div>
+          <p class="fuente">Fuente: XM Sinergox: PPPrecBolsNaci (precio de bolsa nacional ponderado, diario), RestAliv y DemaCome por día. Costo unitario de restricciones = RestAliv del día ÷ demanda comercial del día. No es la componente tarifaria de cada comercializador.</p>
+        </figure>
+      <figure class="grafico">
+          <div class="grafico__cabeza"><figcaption>Precio de bolsa frente a restricciones por kWh de demanda comercial, mensual ($/kWh)</figcaption><button type="button" class="enlace" data-csv="g-rest-tarifa">Descargar CSV</button></div>
           <div id="g-rest-tarifa" class="lienzo"></div>
           <p class="fuente">Fuente: XM Sinergox: PrecBolsNaci, RestAliv (valor a cargo de los comercializadores por restricciones después de aplicar los alivios), RestSinAliv (según XM, valor de la generación de seguridad del sistema asociada a limitaciones de la red de transporte) y DemaCome. Valor por kWh = valor mensual ÷ demanda comercial del mes; no es la componente tarifaria de cada comercializador.</p>
         </figure>
@@ -445,6 +485,7 @@
         <dt>Disponibilidad</dt><dd>DispoReal por recurso, promedio de las horas reportadas en cada mes, en MW. La disponibilidad por tecnología es la suma de esos promedios de las plantas que reportan DispoReal (plantas despachadas centralmente). Disponibilidad sobre capacidad = DispoReal ÷ CapEfecNeta más reciente del recurso. Generación promedio en MW = energía del día ÷ 24 h.</dd>
         <dt>Restricciones por kWh</dt><dd>RestAliv (o RestSinAliv) del mes ÷ demanda comercial (DemaCome) del mes. Es un cálculo con datos de XM, no la componente tarifaria que aplica cada comercializador.</dd>
         <dt>Agentes</dt><dd>Por código SIC o agrupados por las tres primeras letras del código SIC. Esa agrupación es una aproximación: no reúne filiales de un mismo grupo empresarial con prefijos distintos. HHI: suma de los cuadrados de las participaciones en porcentaje.</dd>
+        <dt>Seguimiento térmico</dt><dd>Plantas de tipo térmico según ListadoRecursos. Generación en mérito = generación real − generación fuera de mérito (GeneFueraMerito). Una planta "genera" un día si su Gene del día es mayor que cero; los días que XM aún no publica quedan vacíos.</dd>
         <dt>Cobertura</dt><dd>100% menos las compras en bolsa de los agentes con actividad de comercialización sobre la demanda comercial.</dd>
         <dt>Detalle de un día</dt><dd>El día elegido se compara con el promedio de los 7 días anteriores; si no hay 7 días previos en la serie, no se muestra referencia. Se muestran cifras, no causas.</dd>
         <dt>Datos incompletos</dt><dd id="incompletos">Si a un mes cerrado le faltan días en la publicación de XM, se muestra sin dato, también en las cifras por agente y en los totales de 12 meses; no se completa ni se estima.</dd>

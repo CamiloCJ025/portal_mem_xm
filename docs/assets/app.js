@@ -11,7 +11,8 @@
 
   let D = null;
   const S = { periodo: +(leer("mem-periodo") || 12), unidad: "gwh", agrupa: "tec", vistadem: "mensual", planta: null,
-              ventana: +(leer("mem-ventana") || 45), plantaR: null, dia: null };
+              ventana: +(leer("mem-ventana") || 45), plantaR: null, dia: null,
+              vterm: +(leer("mem-vterm") || 90) };
   const ESC_COLOR = { PrecEsca: "--rojo", PrecEscaAct: "--ambar", PrecEscaMarg: "--navy", PrecEscaPon: "--verde", PrecEscaSup: "--celeste", PrecEscaInf: "--gris-suave" };
   const TEC_COLOR = { "Hidráulica": "--azul", "Térmica": "--navy", "Solar": "--verde", "Eólica": "--celeste", "Cogeneración": "--gris-suave" };
   const suma = (v) => ultimos(v).reduce((a, b) => a + (b || 0), 0);
@@ -363,6 +364,84 @@
       ofs, { orden: { k: "o", desc: true }, vacio: R.con_ofertas ? "Ninguna planta con oferta coincide con los filtros." : "La API de XM no entregó precios de oferta para estos días." });
   }
 
+  // ---------------- seguimiento a la generación térmica despachada centralmente
+  const COMB_COLOR = { "Carbón": "--carbon", "Gas": "--azul-medio", "Líquidos": "--ambar", "Biomasa": "--verde", "Térmica sin clasificar": "--gris-suave" };
+  function termicas() {
+    const T = D.termicas, C = paleta();
+    const cv = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+    const ids = ["g-t-seguimiento", "g-t-merito", "g-t-conteo", "t-termicas"];
+    if (!T || !T.x || !T.x.length) { ids.forEach((id) => G.vacio($(id), "Este dato aparecerá con la próxima actualización.")); return; }
+    const n = Math.min(S.vterm, T.x.length), cut = (v) => (v || []).slice(-n), x = cut(T.x);
+    const sel = $("ft-comb");
+    if (!sel.dataset.listo) { [...new Set(T.plantas.map((p) => p.comb))].sort().forEach((t) => { const o = document.createElement("option"); o.value = o.textContent = t; sel.appendChild(o); }); sel.dataset.listo = "1"; }
+    const comb = sel.value, q = $("ft-buscar").value.trim().toLowerCase(), filtrado = !!(comb || q);
+    const pl = T.plantas.filter((p) => (!comb || p.comb === comb) && coincide(p, q));
+    const sumaDia = (k) => x.map((_, i) => { const v = pl.map((p) => cut(p[k])[i]).filter(hay); return v.length ? v.reduce((a, b) => a + b, 0) : null; });
+    const cuenta = (k) => x.map((_, i) => { const v = pl.map((p) => cut(p[k])[i]); return v.some(hay) ? v.filter((y) => hay(y) && y > 0).length : null; });
+    const real = sumaDia("gen"), ideal = sumaDia("ideal"), fm = sumaDia("fm"), prog = sumaDia("prog");
+    const merito = real.map((v, i) => (hay(v) && hay(fm[i]) ? v - fm[i] : null));
+    const pctMerito = real.map((v, i) => (hay(merito[i]) && v ? (merito[i] / v) * 100 : null));
+    const nGen = cuenta("gen"), nFm = cuenta("fm"), nIdeal = cuenta("ideal");
+    const sufF = comb ? `, ${comb.toLowerCase()}` : "", sufQ = q ? `, búsqueda «${q}»` : "";
+    const L = (nn, v, c, ex) => Object.assign({ n: nn, v, c, tipo: "linea" }, ex || {});
+    const B = (nn, v, c) => ({ n: nn, v, c, tipo: "barra" });
+
+    // seguimiento: generación por combustible frente a programación, disponibilidad, capacidad, ENFICC y OEF
+    const porComb = {};
+    pl.forEach((p) => { (porComb[p.comb] ||= x.map(() => null)); cut(p.gen).forEach((v, i) => { if (hay(v)) porComb[p.comb][i] = (porComb[p.comb][i] || 0) + v; }); });
+    const series = Object.entries(porComb).sort().map(([c, v]) => B(c, v, cv(COMB_COLOR[c] || "--gris-suave")));
+    series.push(L("Generación programada en el despacho", prog, C.navy, { grosor: 1.6 }));
+    if (!filtrado) series.push(L("Disponibilidad real", cut(T.disponibilidad), C.rojo, { grosor: 1.4 }),
+      L("Capacidad efectiva neta", cut(T.capacidad), C.celeste, { grosor: 1.4 }),
+      L("ENFICC", cut(T.enficc), C.verde, { dash: true, grosor: 1.3 }), L("OEF", cut(T.oef), C.gris, { dash: true, grosor: 1.3 }));
+    $("cap-t-seguimiento").textContent = `Generación térmica diaria por combustible frente a la programación del despacho${filtrado ? "" : ", la disponibilidad real, la capacidad efectiva neta, la ENFICC y la OEF"} (GWh-día)${sufF}${sufQ}` +
+      (filtrado ? ". Disponibilidad, capacidad, ENFICC y OEF solo se muestran sin filtros." : "");
+    G.dibujar($("g-t-seguimiento"), { x, fechas: true, apiladas: true, dec: 1, suf: " GWh", series });
+
+    // real (en mérito y fuera de mérito) frente a la ideal
+    $("cap-t-merito").textContent = `Generación térmica real en mérito y fuera de mérito frente a la ideal (GWh-día)${sufF}${sufQ}`;
+    G.dibujar($("g-t-merito"), { x, fechas: true, apiladas: true, dec: 1, suf: " GWh", dec2: 1, suf2: "%", series: [
+      B("Generación en mérito", merito, C.azul), B("Generación fuera de mérito", fm, C.claro),
+      L("Generación ideal", ideal, C.navy, { grosor: 2 }),
+      L("Generación real en mérito (% de la real, eje derecho)", pctMerito, C.verde, { eje: 2, grosor: 1.6 })] });
+
+    // número de plantas
+    $("cap-t-conteo").textContent = `Número de plantas térmicas por día${sufF}${sufQ}`;
+    G.dibujar($("g-t-conteo"), { x, fechas: true, dec: 0, suf: " plantas", series: [
+      L("Con generación real", nGen, C.azul, { grosor: 2.2 }), L("En el despacho ideal", nIdeal, C.navy, { dash: true, grosor: 1.5 }),
+      L("Con generación fuera de mérito", nFm, C.rojo, { grosor: 1.5 }),
+      ...(filtrado ? [] : [L("Con disponibilidad real", cut(T.n_disponibles), C.gris, { grosor: 1.2 })])] });
+
+    // cifras del último día publicado y del promedio de la ventana
+    let u = nGen.length - 1; while (u >= 0 && !hay(nGen[u])) u--;
+    const dia = u >= 0 ? new Date(x[u] + "T12:00").toLocaleDateString("es-CO", { day: "numeric", month: "long" }) : "";
+    const prom_ = (v) => { const a = v.filter(hay); return a.length ? a.reduce((p, q2) => p + q2, 0) / a.length : null; };
+    const cif = u < 0 ? [] : [
+      [`Térmicas con generación el ${dia}`, G.fmt(nGen[u], 0), !filtrado && T.n_registradas ? `de ${T.n_registradas} con capacidad` : "plantas"],
+      [`Térmicas fuera de mérito el ${dia}`, G.fmt(nFm[u], 0), `plantas, ${G.fmt(fm[u], 1)} GWh`],
+      [`Generación térmica real el ${dia}`, G.fmt(real[u], 1), `GWh; ideal ${G.fmt(ideal[u], 1)}`],
+      [`Promedio de ${n} días: térmicas con generación`, G.fmt(prom_(nGen), 0), `plantas; ${G.fmt(prom_(pctMerito), 1)}% en mérito`],
+    ];
+    $("cifras-termicas").innerHTML = cif.map(([t, v, sm]) => `<div><dt>${esc_(t)}</dt><dd>${esc_(v)}<small>${esc_(sm)}</small></dd></div>`).join("");
+    $("hallazgo-termicas").textContent = u < 0 ? "XM no publicó generación térmica por planta en la ventana." :
+      `El ${dia} generaron ${G.fmt(nGen[u], 0)} plantas térmicas${sufF} (${G.fmt(nIdeal[u], 0)} en el despacho ideal); ${G.fmt(nFm[u], 0)} tuvieron generación fuera de mérito. ` +
+      `La generación térmica real fue ${G.fmt(real[u], 1)} GWh y la ideal ${G.fmt(ideal[u], 1)} GWh.`;
+
+    // tabla por planta
+    const sumaN = (v) => { const a = cut(v).filter(hay); return a.length ? a.reduce((p, q2) => p + q2, 0) : null; };
+    const filas = pl.map((p) => {
+      const g = sumaN(p.gen), i = sumaN(p.ideal), f = sumaN(p.fm);
+      return { c: p.c, n: p.n, ag: p.ag, comb: p.comb, dias: cut(p.gen).filter((v) => hay(v) && v > 0).length, gen: g, ideal: i,
+               dif: hay(g) && hay(i) ? g - i : null, fm: f, pfm: hay(f) && g ? (f / g) * 100 : null, prog: sumaN(p.prog) };
+    }).filter((f) => f.dias > 0 || (f.ideal || 0) > 0);
+    $("cap-t-tabla").textContent = `Plantas térmicas en los últimos ${n} días (${filas.length} con generación real o ideal; GWh)`;
+    G.tabla($("t-termicas"), [{ k: "n", t: "Planta" }, { k: "ag", t: "Agente" }, { k: "comb", t: "Combustible" },
+      { k: "dias", t: "Días con generación", num: true, dec: 0 }, { k: "gen", t: "Real", num: true, dec: 1 }, { k: "ideal", t: "Ideal", num: true, dec: 1 },
+      { k: "dif", t: "Real − ideal", num: true, dec: 1 }, { k: "fm", t: "Fuera de mérito", num: true, dec: 1 },
+      { k: "pfm", t: "Fuera de mérito (% de la real)", num: true, dec: 1 }, { k: "prog", t: "Programada", num: true, dec: 1 }],
+      filas, { orden: { k: "gen", desc: true }, vacio: "Ninguna planta térmica coincide con los filtros." });
+  }
+
   // ---------------- gráficos
   function graficos() {
     const C = paleta();
@@ -473,6 +552,7 @@
     tablaDisponibilidad();
 
     agentes(C);
+    termicas();
     reciente();
 
     const b = D.bolsa;
@@ -484,6 +564,15 @@
       B("Compras en bolsa de comercializadores", M(c.bolsa_com || []), C.claro),
       L("Cobertura: 100% − compras en bolsa de comercializadores ÷ demanda comercial (eje derecho)", M(c.cobertura), C.rojo, { eje: 2, dash: true })] });
 
+    const rd = D.rest_diario;
+    if (rd) {
+      const c2 = corteDiario(rd, ["ppp", "costo_unitario"]);
+      $("cap-rest-diario").textContent = "Precio de bolsa nacional ponderado y costo unitario de restricciones, diario ($/kWh)" +
+        (rd.ultimo_costo ? `. Restricciones hasta el ${rd.ultimo_costo}; precio hasta el ${rd.ultimo_ppp}` : "");
+      G.dibujar($("g-rest-diario"), { x: c2.x, fechas: true, dec: 1, suf: " $/kWh", dec2: 1, suf2: " $/kWh", series: [
+        L("Precio de bolsa nacional ponderado (PPP)", c2.ppp, C.navy, { grosor: 1.8 }),
+        L("Costo unitario de restricciones (eje derecho)", c2.costo_unitario, C.rojo, { eje: 2, grosor: 1.8 })] });
+    } else G.vacio($("g-rest-diario"), "Este dato aparecerá con la próxima actualización.");
     const rt = D.rest_tarifa;
     if (rt) {
       G.dibujar($("g-rest-tarifa"), { x: M(rt.x), dec: 1, suf: " $/kWh", series: [
@@ -506,6 +595,7 @@
     document.querySelectorAll("[data-agrupa]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.agrupa === S.agrupa)));
     document.querySelectorAll("[data-vistadem]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.vistadem === S.vistadem)));
     document.querySelectorAll("[data-ventana]").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.ventana === S.ventana)));
+    document.querySelectorAll("[data-vterm]").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.vterm === S.vterm)));
   }
   function marcarTema() {
     const oscuro = document.documentElement.dataset.tema === "oscuro";
@@ -525,6 +615,10 @@
     ["fs-tec", "fs-buscar"].forEach((id) => $(id).addEventListener("input", () => D && tablaSeguridad()));
     ["fd-tec", "fd-buscar"].forEach((id) => $(id).addEventListener("input", () => D && tablaDisponibilidad()));
     ["fr-tec", "fr-buscar"].forEach((id) => $(id).addEventListener("input", () => D && reciente()));
+    ["ft-comb", "ft-buscar"].forEach((id) => $(id).addEventListener("input", () => D && termicas()));
+    document.querySelectorAll("[data-vterm]").forEach((b) => b.addEventListener("click", () => {
+      S.vterm = +b.dataset.vterm; guardar("mem-vterm", S.vterm); marcarPeriodo(); if (D) termicas();
+    }));
     $("dia-fecha").addEventListener("change", (ev) => { S.dia = ev.target.value; if (D) reciente(); });
     $("dia-ult").addEventListener("click", () => { if (D && D.reciente) { S.dia = ultimaFechaCon(D.reciente.precio, ventana(D.reciente.x)); reciente(); } });
     $("dia-max").addEventListener("click", () => {
@@ -544,7 +638,7 @@
     $("f-buscar").addEventListener("input", () => agentes(paleta()));
     document.addEventListener("click", (ev) => {
       const b = ev.target.closest("[data-csv]");
-      if (b) { const id = b.dataset.csv, suf = /-d-/.test(id) ? S.dia : /-r-/.test(id) ? `${S.ventana}d` : `${S.periodo}m`;
+      if (b) { const id = b.dataset.csv, suf = /-d-/.test(id) ? S.dia : /-r-/.test(id) ? `${S.ventana}d` : /-t-|termicas/.test(id) ? `${S.vterm}d` : `${S.periodo}m`;
               G.csv($(id), `${id.replace(/^[gt]-/, "mem-")}-${suf}`); }
     });
     const enlaces = [...document.querySelectorAll(".navegacion a")];
@@ -558,6 +652,7 @@
 
   if (![3, 6, 12].includes(S.periodo)) S.periodo = 12;
   if (![15, 30, 45].includes(S.ventana)) S.ventana = 45;
+  if (![30, 60, 90].includes(S.vterm)) S.vterm = 90;
   marcarPeriodo(); marcarTema(); controles();
   fetch("data/mem.json", { cache: "no-cache" })
     .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
