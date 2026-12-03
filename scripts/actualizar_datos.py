@@ -116,9 +116,10 @@ def mensual(df: pd.DataFrame, col="valor", how="sum", escala=1.0, completo=False
     dias = d.groupby("mes")["Date"].nunique()
     if completo and CONTROL["mes_fin"] is not None:
         for m in out.index:
-            if m <= CONTROL["mes_fin"] and dias.get(m, 0) < m.days_in_month:
-                out[m] = np.nan
-                CONTROL["incompletos"].add((df.attrs.get("metrica", "serie"), str(m), int(dias.get(m, 0)), m.days_in_month))
+            if dias.get(m, 0) < m.days_in_month:
+                out[m] = np.nan            # mes en curso o con días faltantes: sin dato mensual
+                if m <= CONTROL["mes_fin"]:
+                    CONTROL["incompletos"].add((df.attrs.get("metrica", "serie"), str(m), int(dias.get(m, 0)), m.days_in_month))
     return out
 
 
