@@ -26,14 +26,14 @@
   --fondo-suave: #111F35;
   --tinta: #E5ECF5;
   --gris: #A3B1C4;
-  --gris-suave: #6E7F96;
+  --gris-suave: #8C9CB3;
   --linea: #1F3150;
   --navy: #9CC0F5;
   --azul: #5B9BFF;
   --celeste: #6CCBE3;
   --celeste-area: #12384A;
   --azul-medio: #7F9FD0;
-  --claro: #33486A;
+  --claro: #5D7499;
   --verde: #2FC77A;
   --rojo: #F0806C;
   --ambar: #E6B640;
@@ -259,3 +259,10 @@ button, select, input { font: inherit; color: inherit; }
   .tabla td:first-child { max-width: 9.5rem; }
   .aviso-tooltip { max-width: 15rem; font-size: .75rem; }
 }
+
+/* ---------- tooltip con el color de cada serie */
+.aviso-tooltip b { display: block; margin-bottom: .15rem; }
+.aviso-tooltip span { display: flex; align-items: center; gap: .45rem; }
+.aviso-tooltip i { flex: none; width: .85rem; height: 3px; border-radius: 1px; background: var(--c); box-shadow: 0 0 0 1px rgba(255,255,255,.25); }
+.aviso-tooltip i.cuadro { height: .6rem; width: .6rem; }
+.aviso-tooltip i.guiones { background: repeating-linear-gradient(90deg, var(--c) 0 3px, transparent 3px 5px); box-shadow: none; }

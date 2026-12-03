@@ -177,7 +177,7 @@
         d += `${abierto ? "L" : "M"}${x(i).toFixed(1)},${y(v, e).toFixed(1)}`;
         abierto = true;
       });
-      el("path", { d, fill: "none", stroke: s.c, "stroke-width": s.grosor || 2, "stroke-dasharray": s.dash ? "5 4" : "none",
+      el("path", { d, fill: "none", stroke: s.c, "stroke-width": s.grosor || 2, "stroke-dasharray": typeof s.dash === "string" ? s.dash : s.dash ? "5 4" : "none",
                    "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
     });
 
@@ -202,8 +202,9 @@
       const i = indice(ev);
       guia.setAttribute("x1", x(i)); guia.setAttribute("x2", x(i)); guia.setAttribute("visibility", "visible");
       const etiqueta = o.fechas ? new Date(o.x[i] + "T12:00").toLocaleDateString("es-CO", { day: "numeric", month: "short", year: "numeric" }) : o.x[i];
-      tip.innerHTML = `<b>${etiqueta}</b><br>` + vis.map((s) =>
-        `${s.n}: ${fmt(s.v[i], s.eje === 2 ? (o.dec2 ?? 1) : (o.dec ?? 0), s.eje === 2 ? (o.suf2 || "") : (o.suf || ""))}`).join("<br>");
+      const muestra = (s) => `<i class="${s.tipo === "barra" || s.tipo === "area" ? "cuadro" : s.dash ? "guiones" : ""}" style="--c:${s.c}"></i>`;
+      tip.innerHTML = `<b>${etiqueta}</b>` + vis.map((s) =>
+        `<span>${muestra(s)}${s.n}: ${fmt(s.v[i], s.eje === 2 ? (o.dec2 ?? 1) : (o.dec ?? 0), s.eje === 2 ? (o.suf2 || "") : (o.suf || ""))}</span>`).join("");
       tip.hidden = false;
       tip.style.left = Math.min(ev.clientX + 14, window.innerWidth - tip.offsetWidth - 8) + "px";
       tip.style.top = Math.min(ev.clientY + 14, window.innerHeight - tip.offsetHeight - 8) + "px";

@@ -13,6 +13,7 @@
   const S = { periodo: +(leer("mem-periodo") || 12), unidad: "gwh", agrupa: "tec", vistadem: "mensual", planta: null,
               ventana: +(leer("mem-ventana") || 45), plantaR: null, dia: null,
               vterm: +(leer("mem-vterm") || 90) };
+  const ESC_DASH = { PrecEsca: "6 4", PrecEscaAct: "10 5", PrecEscaMarg: "2 4", PrecEscaPon: "6 3 2 3", PrecEscaSup: "4 6", PrecEscaInf: "8 3" };
   const ESC_COLOR = { PrecEsca: "--rojo", PrecEscaAct: "--ambar", PrecEscaMarg: "--navy", PrecEscaPon: "--verde", PrecEscaSup: "--celeste", PrecEscaInf: "--gris-suave" };
   const TEC_COLOR = { "Hidráulica": "--azul", "Térmica": "--navy", "Solar": "--verde", "Eólica": "--celeste", "Cogeneración": "--gris-suave" };
   const suma = (v) => ultimos(v).reduce((a, b) => a + (b || 0), 0);
@@ -276,7 +277,7 @@
     const clic = { marca: x.indexOf(S.dia), alElegir: (i) => { S.dia = x[i]; reciente(); $("dia").scrollIntoView({ behavior: "smooth", block: "start" }); } };
     G.dibujar($("g-r-precio"), { ...clic, x, fechas: true, cero: false, dec: 1, suf: " $/kWh", series: [
       L("Precio de bolsa", R.precio, C.azul, { grosor: 2.2 }), L("Máximo horario", R.max_h, C.claro, { grosor: 1 }),
-      ...Object.entries((D.escasez && D.escasez.nombres) || {}).map(([m, n]) => L(n, (R.escasez || {})[m], cv(ESC_COLOR[m] || "--gris-suave"), { dash: true, grosor: 1.3 }))] });
+      ...Object.entries((D.escasez && D.escasez.nombres) || {}).map(([m, n]) => L(n, (R.escasez || {})[m], cv(ESC_COLOR[m] || "--gris-suave"), { dash: ESC_DASH[m] || true, grosor: 1.5 }))] });
     G.dibujar($("g-r-demanda"), { ...clic, x, fechas: true, cero: false, dec: 1, suf: " GWh", series: [
       L("Demanda del SIN", R.demanda, C.azul, { grosor: 2.2 }), L("Generación real", R.generacion, C.navy, { grosor: 1.5, dash: true })] });
     G.dibujar($("g-r-hidro"), { ...clic, x, fechas: true, dec: 1, suf: "%", dec2: 0, suf2: "%", series: [
@@ -464,7 +465,7 @@
     const cv = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
     G.dibujar($("g-precio-diario"), { x: pd.x, fechas: true, cero: false, dec: 1, suf: " $/kWh", series: [
       L("Precio de bolsa", pd.bolsa, C.azul, { grosor: 2.2 }), L("Máximo horario", pd.max_h, C.claro, { grosor: 1 }),
-      ...Object.entries(esc.nombres).map(([m, n]) => L(n, escD[m], cv(ESC_COLOR[m] || "--gris-suave"), { dash: true, grosor: 1.3 }))] });
+      ...Object.entries(esc.nombres).map(([m, n]) => L(n, escD[m], cv(ESC_COLOR[m] || "--gris-suave"), { dash: ESC_DASH[m] || true, grosor: 1.5 }))] });
     const pm = D.precio.mensual;
     G.dibujar($("g-precio-mensual"), { x: M(pm.x), dec: 1, suf: " $/kWh", series: [
       B("Este periodo", M(pm.actual), C.azul), B("Año anterior", M(pm.anterior), C.claro)] });
