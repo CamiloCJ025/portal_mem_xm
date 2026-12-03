@@ -473,8 +473,8 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
                  "bilateral_publicacion": fecha(ultima_pub(bil)["FP"].max()) if len(bil) else None}
     c1 = ultima_pub(sic_com)
     if len(c1) and sicep:
-        meses12 = [mf + k for k in range(1, 13)]
         c1 = c1.assign(mes=c1["FE"].dt.to_period("M"), ppp=num(c1, "PPP"), n=num(c1, "TotalContratos"))
+        meses12 = sorted(c1["mes"].unique())[:12]          # primeros 12 meses de entrega de la última publicación
         comp = []
         for (cod, vinc), g in c1.groupby(["CodigoAgenteComprador", "TipoVinculacion"]):
             sm_ = g.drop_duplicates("mes").set_index("mes")
@@ -510,6 +510,12 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
             rr = real_h.melt(id_vars="Date", value_vars=hc, var_name="h", value_name="v").dropna()
             rr["FH"] = rr["Date"] + pd.to_timedelta(rr["h"].str[1:].astype(int) - 1, unit="h")
             rh = rr.set_index("FH")["v"].sort_index() / 1000
+        # un día cuya demanda real horaria suma menos del 90% de la demanda del SIN del mismo día es una publicación parcial: se descarta
+        if len(rh) and len(dem):
+            sin_d = dem.groupby("Date")["valor"].sum() / 1000
+            tot_d = rh.groupby(rh.index.normalize()).sum()
+            parcial = [d for d, v in tot_d.items() if d in sin_d.index and v < 0.9 * sin_d[d]]
+            rh = rh[~rh.index.normalize().isin(parcial)]
         fuente_real = "XM Sinergox (DemaReal)"
         ult_sin = rh.index.max() if len(rh) else pd.Timestamp(corte_d - timedelta(days=DIAS_CND))
         if ult_sin < ph_.index.max():

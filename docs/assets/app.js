@@ -494,14 +494,15 @@
     const com = Sx.comercializadores || [];
     opciones($("fs-vinc"), com.map((x) => x.vinc));
     const vinc = $("fs-vinc").value, q = $("fs-com").value.trim().toLowerCase();
+    const tot12 = promSimple((Sx.meses12 || []).map((m) => Sx.ppp[Sx.x.indexOf(m)]).filter((v, i, arr) => v !== undefined));
     const filas = com.filter((x) => (!vinc || x.vinc === vinc) && (!q || x.n.toLowerCase().includes(q) || x.c.toLowerCase().includes(q))).map((x) => ({
       c: x.c, n: x.n, cod: x.c, vinc: x.vinc, p1: x.ppp[0], p12: promSimple(x.ppp), meses: x.ppp.filter(hay).length,
       min: Math.min(...x.ppp.filter(hay)), max: Math.max(...x.ppp.filter(hay)), ct: Math.max(0, ...x.contratos.filter(hay)) }));
-    filas.forEach((f) => { if (!isFinite(f.min)) { f.min = null; f.max = null; } f.dif = hay(f.p12) && hay(p12) ? f.p12 - p12 : null; });
+    filas.forEach((f) => { if (!isFinite(f.min)) { f.min = null; f.max = null; } f.dif = hay(f.p12) && hay(tot12) ? f.p12 - tot12 : null; });
     $("cap-sicep-com").textContent = `Precios de los contratos del SICEP por comercializador, ${(Sx.meses12 || [])[0] || ""} a ${(Sx.meses12 || []).slice(-1)[0] || ""} (${filas.length} comercializadores; $/kWh)`;
     G.tabla($("t-sicep-com"), [{ k: "n", t: "Comercializador" }, { k: "cod", t: "Código SIC" }, { k: "vinc", t: "Vinculación" },
-      { k: "p1", t: `PPP ${(Sx.meses12 || [])[0] || ""}`, num: true, dec: 1 }, { k: "p12", t: "PPP 12 meses", num: true, dec: 1 },
-      { k: "dif", t: "Frente al total SICEP", num: true, dec: 1 }, { k: "min", t: "Mínimo mensual", num: true, dec: 1 },
+      { k: "p1", t: `PPP ${(Sx.meses12 || [])[0] || ""}`, num: true, dec: 1 }, { k: "p12", t: `PPP ${(Sx.meses12 || []).length} meses`, num: true, dec: 1 },
+      { k: "dif", t: "Frente al total SICEP (mismos meses)", num: true, dec: 1 }, { k: "min", t: "Mínimo mensual", num: true, dec: 1 },
       { k: "max", t: "Máximo mensual", num: true, dec: 1 }, { k: "meses", t: "Meses con dato", num: true, dec: 0 }, { k: "ct", t: "Contratos (máx. mensual)", num: true, dec: 0 }],
       filas, { orden: { k: "p12", desc: true }, vacio: com.length ? "Ningún comercializador coincide con los filtros." : "SIMEM no publicó precios por comercializador." });
   }
@@ -517,7 +518,8 @@
     const comp = K.pron_h.map((v, i) => (hay(v) && hay(K.real_h[i]) ? i : -1)).filter((i) => i >= 0);
     const sp2 = comp.reduce((a, i) => a + K.pron_h[i], 0) / 1000, sr2 = comp.reduce((a, i) => a + K.real_h[i], 0) / 1000;
     $("cap-cnd-horas").textContent = `Pronóstico del CND y demanda real por hora, ${K.semana[0]} a ${K.semana[1]} (MWh)`;
-    G.dibujar($("g-cnd-horas"), { x: K.horas.map(fh), dec: 0, suf: " MWh", cero: false, series: [
+    const etq = K.horas.map((t) => new Date(t.slice(0, 10) + "T12:00").toLocaleDateString("es-CO", { weekday: "short", day: "numeric" }));
+    G.dibujar($("g-cnd-horas"), { x: K.horas.map(fh), etiquetas: etq, marcasCada: 24, rotuloX: "Fecha y hora", dec: 0, suf: " MWh", cero: false, series: [
       L("Pronóstico del CND", K.pron_h, C.navy, { dash: "6 3", grosor: 1.8 }), L("Demanda real", K.real_h, C.azul, { grosor: 2 })] });
     $("cifras-cnd").innerHTML = cifrasHTML([
       ["Pronóstico del CND, semana", G.fmt(sp, 1), `GWh; ${K.semana[0]} a ${K.semana[1]}`],

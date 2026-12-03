@@ -122,13 +122,17 @@
       if (!marcas.length) marcas = [0];
       const paso = Math.ceil(marcas.length / Math.max(1, Math.floor(iw / 70)));
       marcas = marcas.filter((_, k) => k % paso === 0);
+    } else if (o.marcasCada) {          // p. ej. una marca por día en series horarias
+      marcas = o.x.map((_, i) => i).filter((i) => i % o.marcasCada === 0);
+      const paso = Math.ceil(marcas.length / Math.max(1, Math.floor(iw / 70)));
+      marcas = marcas.filter((_, k) => k % paso === 0);
     } else {
       const paso = Math.ceil(n / Math.max(1, Math.floor(iw / 52)));
       marcas = o.x.map((_, i) => i).filter((i) => i % paso === 0);
     }
     marcas.forEach((i) => {
       const t = o.fechas ? (() => { const [a, mm, dd] = o.x[i].split("-");
-        return n <= 62 ? `${+dd} ${MESES[+mm - 1]}` : `${MESES[+mm - 1]}-${a.slice(2)}`; })() : o.x[i];
+        return n <= 62 ? `${+dd} ${MESES[+mm - 1]}` : `${MESES[+mm - 1]}-${a.slice(2)}`; })() : (o.etiquetas ? o.etiquetas[i] : o.x[i]);
       el("text", { x: x(i), y: H - 8, "text-anchor": "middle" }, eje).textContent = t;
     });
 
