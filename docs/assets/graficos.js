@@ -112,7 +112,10 @@
       el("text", { x: W - m.r + 6, y: y(t, e2) + 4 }, eje).textContent = fmt(t, decEje(e2)) + (o.sufEje2 ?? o.suf2 ?? "");
     });
     let marcas = [];
-    if (o.fechas) {
+    if (o.fechas && n <= 62) {          // pocos días: marcas por día
+      const paso = Math.ceil(n / Math.max(1, Math.floor(iw / 58)));
+      for (let i = n - 1; i >= 0; i -= paso) marcas.unshift(i);
+    } else if (o.fechas) {
       o.x.forEach((f, i) => { if (f.endsWith("-01")) marcas.push(i); });
       if (!marcas.length) marcas = [0];
       const paso = Math.ceil(marcas.length / Math.max(1, Math.floor(iw / 70)));
@@ -122,7 +125,8 @@
       marcas = o.x.map((_, i) => i).filter((i) => i % paso === 0);
     }
     marcas.forEach((i) => {
-      const t = o.fechas ? (() => { const [a, mm] = o.x[i].split("-"); return `${MESES[+mm - 1]}-${a.slice(2)}`; })() : o.x[i];
+      const t = o.fechas ? (() => { const [a, mm, dd] = o.x[i].split("-");
+        return n <= 62 ? `${+dd} ${MESES[+mm - 1]}` : `${MESES[+mm - 1]}-${a.slice(2)}`; })() : o.x[i];
       el("text", { x: x(i), y: H - 8, "text-anchor": "middle" }, eje).textContent = t;
     });
 

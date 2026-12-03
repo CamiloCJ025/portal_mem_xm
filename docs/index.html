@@ -35,6 +35,7 @@
   </div>
   <nav class="marco navegacion" aria-label="Secciones">
     <ul>
+      <li><a href="#reciente">Últimos días</a></li>
       <li><a href="#precio">Precio de bolsa</a></li>
       <li><a href="#contratos">Contratos</a></li>
       <li><a href="#hidrologia">Hidrología</a></li>
@@ -66,6 +67,59 @@
     <div class="marco">
       <h2 id="t-ind" class="titulo-menor">Indicadores del último mes publicado</h2>
       <div class="tablero" id="kpis"></div>
+    </div>
+  </section>
+
+  <section id="reciente" class="seccion">
+    <div class="marco">
+      <h2 id="t-reciente">Últimos días</h2>
+      <p class="hallazgo hallazgo--menor" id="reciente-corte"></p>
+      <form class="filtros" onsubmit="return false">
+        <div class="filtros__grupo"><span class="filtros__rotulo">Ventana</span>
+          <div class="segmentado segmentado--chico" role="group" aria-label="Días que se muestran"><button type="button" data-ventana="15">15 días</button><button type="button" data-ventana="30">30 días</button><button type="button" data-ventana="45">45 días</button></div></div>
+        <label>Tecnología<select id="fr-tec"><option value="">Todas</option></select></label>
+        <label class="filtros__buscar">Buscar planta o agente<input type="search" id="fr-buscar" placeholder="Nombre de la planta o del agente" autocomplete="off"></label>
+      </form>
+      <div class="rejilla rejilla--dos">
+        <figure class="grafico">
+          <div class="grafico__cabeza"><figcaption id="cap-r-disp-tec">Disponibilidad real diaria por tecnología (MW)</figcaption><button type="button" class="enlace" data-csv="g-r-disp-tec">Descargar CSV</button></div>
+          <div id="g-r-disp-tec" class="lienzo"></div>
+          <p class="fuente">Fuente: XM Sinergox: DispoReal por recurso (promedio de las horas reportadas en el día), sumada por tecnología según ListadoRecursos.</p>
+        </figure>
+        <figure class="grafico">
+          <div class="grafico__cabeza"><figcaption id="cap-r-gen-tec">Generación real diaria por tecnología (GWh)</figcaption><button type="button" class="enlace" data-csv="g-r-gen-tec">Descargar CSV</button></div>
+          <div id="g-r-gen-tec" class="lienzo"></div>
+          <p class="fuente">Fuente: XM Sinergox: Gene por recurso, sumada por tecnología según ListadoRecursos.</p>
+        </figure>
+      </div>
+      <figure class="grafico">
+        <div class="grafico__cabeza"><figcaption id="cap-r-plantas">Disponibilidad diaria por planta</figcaption><button type="button" class="enlace" data-csv="t-r-plantas">Descargar CSV</button></div>
+        <p class="ayuda">Elija una planta en la tabla para ver su detalle diario. Clic en un encabezado para ordenar. La tabla usa los filtros de tecnología y búsqueda de arriba.</p>
+        <div id="t-r-plantas" class="tabla tabla--alta"></div>
+        <p class="fuente">Fuente: XM Sinergox: DispoReal, Gene, GeneSeguridad y CapEfecNeta por recurso; nombre, agente y tecnología según ListadoRecursos y ListadoAgentes. Generación promedio en MW = energía del día ÷ 24 h.</p>
+      </figure>
+      <figure class="grafico">
+          <div class="grafico__cabeza"><figcaption id="cap-r-planta">Disponibilidad diaria de la planta elegida (MW)</figcaption><button type="button" class="enlace" data-csv="g-r-planta">Descargar CSV</button></div>
+          <div id="g-r-planta" class="lienzo"></div>
+          <p class="fuente">Fuente: XM Sinergox: DispoReal, Gene y CapEfecNeta del recurso elegido.</p>
+        </figure>
+      <div class="rejilla rejilla--dos">
+        <figure class="grafico">
+          <div class="grafico__cabeza"><figcaption>Precio de bolsa diario y precios de escasez ($/kWh)</figcaption><button type="button" class="enlace" data-csv="g-r-precio">Descargar CSV</button></div>
+          <div id="g-r-precio" class="lienzo"></div>
+          <p class="fuente">Fuente: XM Sinergox: PrecBolsNaci (promedio y máximo de los precios horarios del día) y los seis precios de escasez.</p>
+        </figure>
+        <figure class="grafico">
+          <div class="grafico__cabeza"><figcaption>Demanda y generación diaria del SIN (GWh)</figcaption><button type="button" class="enlace" data-csv="g-r-demanda">Descargar CSV</button></div>
+          <div id="g-r-demanda" class="lienzo"></div>
+          <p class="fuente">Fuente: XM Sinergox: DemaSIN y Gene por sistema, energía de cada día.</p>
+        </figure>
+      </div>
+      <figure class="grafico">
+          <div class="grafico__cabeza"><figcaption>Volumen útil de los embalses y aportes hídricos diarios</figcaption><button type="button" class="enlace" data-csv="g-r-hidro">Descargar CSV</button></div>
+          <div id="g-r-hidro" class="lienzo"></div>
+          <p class="fuente">Fuente: XM Sinergox: PorcVoluUtilDiar, AporEner y AporEnerMediHist. Aportes en % = AporEner ÷ AporEnerMediHist del mismo día.</p>
+        </figure>
     </div>
   </section>
 

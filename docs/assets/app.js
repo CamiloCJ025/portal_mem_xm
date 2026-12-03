@@ -9,7 +9,8 @@
   const VARIABLE_ART = { gen: "la generación real", cb: "las compras en bolsa", vb: "las ventas en bolsa", vc: "las ventas en contratos" };
 
   let D = null;
-  const S = { periodo: +(leer("mem-periodo") || 12), unidad: "gwh", agrupa: "tec", vistadem: "mensual", planta: null };
+  const S = { periodo: +(leer("mem-periodo") || 12), unidad: "gwh", agrupa: "tec", vistadem: "mensual", planta: null,
+              ventana: +(leer("mem-ventana") || 45), plantaR: null };
   const ESC_COLOR = { PrecEsca: "--rojo", PrecEscaAct: "--ambar", PrecEscaMarg: "--navy", PrecEscaPon: "--verde", PrecEscaSup: "--celeste", PrecEscaInf: "--gris-suave" };
   const TEC_COLOR = { "Hidráulica": "--azul", "Térmica": "--navy", "Solar": "--verde", "Eólica": "--celeste", "Cogeneración": "--gris-suave" };
   const suma = (v) => ultimos(v).reduce((a, b) => a + (b || 0), 0);
@@ -177,6 +178,81 @@
       { n: "Capacidad efectiva neta (dato más reciente)", v: ultimos(pl.disp).map(() => pl.cap), c: C.navy, tipo: "linea", dash: true, grosor: 1.5 }] });
   }
 
+  // ---------------- últimos días (series diarias)
+  const ventana = (arr) => (arr || []).slice(-S.ventana);
+  const promV = (v) => { const x = ventana(v).filter((y) => y !== null && y !== undefined); return x.length ? x.reduce((a, b) => a + b, 0) / x.length : null; };
+  const ultimoV = (v) => { const x = ventana(v); for (let i = x.length - 1; i >= 0; i--) if (x[i] !== null && x[i] !== undefined) return x[i]; return null; };
+  const sumaV = (v) => ventana(v).reduce((a, b) => a + (b || 0), 0);
+
+  function reciente() {
+    const R = D.reciente, C = paleta();
+    const cv = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+    if (!R) {
+      ["g-r-disp-tec", "g-r-gen-tec", "g-r-planta", "g-r-precio", "g-r-demanda", "g-r-hidro"].forEach((id) => G.vacio($(id), "Este dato aparecerá con la próxima actualización."));
+      return;
+    }
+    const x = ventana(R.x), u = R.ultimo || {}, tec = $("fr-tec").value, q = $("fr-buscar").value.trim().toLowerCase();
+    const L = (n, v, c, extra) => Object.assign({ n, v: ventana(v), c, tipo: "linea" }, extra || {});
+    const B = (n, v, c, extra) => Object.assign({ n, v: ventana(v), c, tipo: "barra" }, extra || {});
+    const fx = (f) => new Date(f + "T12:00").toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" });
+    $("t-reciente").textContent = `Últimos ${S.ventana} días`;
+    $("reciente-corte").textContent = `Datos diarios del ${fx(x[0])} al ${fx(x[x.length - 1])}. Último día publicado por XM: precio de bolsa ${u.precio || "sin dato"}, ` +
+      `disponibilidad por planta ${u.disponibilidad || "sin dato"}, generación por planta ${u.gen_recurso || "sin dato"}, ` +
+      `embalses ${u.embalse || "sin dato"}. Los días sin publicación se muestran vacíos.`;
+
+    // tecnologías: disponibilidad y generación
+    const tecs = Object.keys(R.disp_tec || {}).concat(Object.keys(R.gen_tec || {})).filter((t, i, a) => a.indexOf(t) === i).sort();
+    const sel = $("fr-tec");
+    if (!sel.dataset.listo) { tecs.forEach((t) => { const o = document.createElement("option"); o.value = o.textContent = t; sel.appendChild(o); }); sel.dataset.listo = "1"; }
+    const elegidas = (obj) => Object.entries(obj || {}).filter(([t]) => !tec || t === tec);
+    const sufTec = tec ? `, ${tec.toLowerCase()}` : "";
+    $("cap-r-disp-tec").textContent = `Disponibilidad real diaria por tecnología${sufTec} (MW)`;
+    $("cap-r-gen-tec").textContent = `Generación real diaria por tecnología${sufTec} (GWh)`;
+    const dt = elegidas(R.disp_tec), gt = elegidas(R.gen_tec);
+    dt.length ? G.dibujar($("g-r-disp-tec"), { x, fechas: true, apiladas: true, dec: 0, suf: " MW", series: dt.map(([t, v]) => B(t, v, cv(TEC_COLOR[t] || "--gris-suave"))) })
+              : G.vacio($("g-r-disp-tec"), "XM no publicó disponibilidad por planta para estos días.");
+    gt.length ? G.dibujar($("g-r-gen-tec"), { x, fechas: true, apiladas: true, dec: 1, suf: " GWh", series: gt.map(([t, v]) => B(t, v, cv(TEC_COLOR[t] || "--gris-suave"))) })
+              : G.vacio($("g-r-gen-tec"), "XM no publicó generación por planta para estos días.");
+
+    // tabla por planta
+    const pl = R.plantas || [];
+    const filas = pl.filter((p) => (!tec || p.tec === tec) && coincide(p, q)).map((p) => {
+      const d = promV(p.disp);
+      return { c: p.c, n: p.n, ag: p.ag, tec: p.tec, cap: p.cap, ult: ultimoV(p.disp), disp: d,
+               pct: d !== null && p.cap ? (d / p.cap) * 100 : null, gen: promV(p.gen), seg: sumaV(p.seg) };
+    });
+    $("cap-r-plantas").textContent = `Disponibilidad diaria por planta en los últimos ${S.ventana} días (${filas.length} plantas; MW salvo seguridad en GWh)` +
+      (u.capacidad ? `; capacidad efectiva neta al ${u.capacidad}` : "");
+    G.tabla($("t-r-plantas"), [
+      { k: "n", t: "Planta" }, { k: "ag", t: "Agente" }, { k: "tec", t: "Tecnología" },
+      { k: "cap", t: "Capacidad", num: true, dec: 1 },
+      { k: "ult", t: "Disp. último día", num: true, dec: 1 },
+      { k: "disp", t: "Disp. promedio", num: true, dec: 1 },
+      { k: "pct", t: "Disp. ÷ cap. (%)", num: true, dec: 1 },
+      { k: "gen", t: "Gen. promedio", num: true, dec: 1 },
+      { k: "seg", t: "Seguridad (GWh)", num: true, dec: 2 }],
+      filas, { orden: { k: "cap", desc: true }, elegida: S.plantaR, alElegir: (f) => { S.plantaR = f.c; reciente(); },
+               vacio: pl.length ? "Ninguna planta coincide con los filtros." : "XM no publicó disponibilidad por planta para estos días." });
+    if ((!S.plantaR || !filas.some((f) => f.c === S.plantaR)) && filas.length) S.plantaR = [...filas].sort((a, b) => (b.cap || 0) - (a.cap || 0))[0].c;
+    const p = pl.find((y) => y.c === S.plantaR);
+    if (p) {
+      $("cap-r-planta").textContent = `${p.n} (${p.ag}, ${p.tec.toLowerCase()}): disponibilidad real y generación promedio diarias (MW)`;
+      G.dibujar($("g-r-planta"), { x, fechas: true, dec: 1, suf: " MW", series: [
+        B("Disponibilidad real promedio", p.disp, C.azul), L("Generación promedio (energía del día ÷ 24 h)", p.gen, C.navy, { grosor: 2 }),
+        ...(p.cap ? [L("Capacidad efectiva neta (dato más reciente)", p.disp.map(() => p.cap), C.gris, { dash: true, grosor: 1.3 })] : [])] });
+    } else G.vacio($("g-r-planta"), "Elija una planta en la tabla.");
+
+    // sistema
+    G.dibujar($("g-r-precio"), { x, fechas: true, cero: false, dec: 1, suf: " $/kWh", series: [
+      L("Precio de bolsa", R.precio, C.azul, { grosor: 2.2 }), L("Máximo horario", R.max_h, C.claro, { grosor: 1 }),
+      ...Object.entries((D.escasez && D.escasez.nombres) || {}).map(([m, n]) => L(n, (R.escasez || {})[m], cv(ESC_COLOR[m] || "--gris-suave"), { dash: true, grosor: 1.3 }))] });
+    G.dibujar($("g-r-demanda"), { x, fechas: true, cero: false, dec: 1, suf: " GWh", series: [
+      L("Demanda del SIN", R.demanda, C.azul, { grosor: 2.2 }), L("Generación real", R.generacion, C.navy, { grosor: 1.5, dash: true })] });
+    G.dibujar($("g-r-hidro"), { x, fechas: true, dec: 1, suf: "%", dec2: 0, suf2: "%", series: [
+      Object.assign(L("Volumen útil de los embalses (%)", R.embalse, C.azul, { grosor: 2 }), { tipo: "area", relleno: C.area, opacidad: 0.9, min: 0 }),
+      L("Aportes hídricos (% de la media histórica, eje derecho)", R.aportes_pct, C.navy, { eje: 2, grosor: 1.6 })] });
+  }
+
   // ---------------- gráficos
   function graficos() {
     const C = paleta();
@@ -285,6 +361,7 @@
     tablaDisponibilidad();
 
     agentes(C);
+    reciente();
 
     const b = D.bolsa;
     G.dibujar($("g-bolsa"), { x: M(b.x), dec: 0, suf: " GWh", dec2: 0, suf2: " mil millones COP", sufEje2: "", series: [
@@ -311,6 +388,7 @@
     document.querySelectorAll("[data-unidad]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.unidad === S.unidad)));
     document.querySelectorAll("[data-agrupa]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.agrupa === S.agrupa)));
     document.querySelectorAll("[data-vistadem]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.vistadem === S.vistadem)));
+    document.querySelectorAll("[data-ventana]").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.ventana === S.ventana)));
   }
   function marcarTema() {
     const oscuro = document.documentElement.dataset.tema === "oscuro";
@@ -329,6 +407,10 @@
       b.addEventListener("click", () => { S[k] = b.dataset[attr]; marcarPeriodo(); graficos(); })));
     ["fs-tec", "fs-buscar"].forEach((id) => $(id).addEventListener("input", () => D && tablaSeguridad()));
     ["fd-tec", "fd-buscar"].forEach((id) => $(id).addEventListener("input", () => D && tablaDisponibilidad()));
+    ["fr-tec", "fr-buscar"].forEach((id) => $(id).addEventListener("input", () => D && reciente()));
+    document.querySelectorAll("[data-ventana]").forEach((b) => b.addEventListener("click", () => {
+      S.ventana = +b.dataset.ventana; guardar("mem-ventana", S.ventana); marcarPeriodo(); if (D) reciente();
+    }));
     $("tema").addEventListener("click", () => {
       const t = document.documentElement.dataset.tema === "oscuro" ? "claro" : "oscuro";
       document.documentElement.dataset.tema = t; guardar("mem-tema", t); marcarTema(); if (D) graficos();
@@ -337,7 +419,7 @@
     $("f-buscar").addEventListener("input", () => agentes(paleta()));
     document.addEventListener("click", (ev) => {
       const b = ev.target.closest("[data-csv]");
-      if (b) G.csv($(b.dataset.csv), `${b.dataset.csv.replace(/^g-/, "mem-")}-${S.periodo}m`);
+      if (b) G.csv($(b.dataset.csv), `${b.dataset.csv.replace(/^[gt]-/, "mem-")}-` + (/-r-/.test(b.dataset.csv) ? `${S.ventana}d` : `${S.periodo}m`));
     });
     const enlaces = [...document.querySelectorAll(".navegacion a")];
     const obs = new IntersectionObserver((entradas) => entradas.forEach((en) => {
@@ -349,6 +431,7 @@
   }
 
   if (![3, 6, 12].includes(S.periodo)) S.periodo = 12;
+  if (![15, 30, 45].includes(S.ventana)) S.ventana = 45;
   marcarPeriodo(); marcarTema(); controles();
   fetch("data/mem.json", { cache: "no-cache" })
     .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })

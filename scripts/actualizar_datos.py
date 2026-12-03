@@ -31,6 +31,7 @@ log = logging.getLogger("portal")
 RAIZ = Path(__file__).resolve().parents[1]
 SALIDA = RAIZ / "docs" / "data"
 GWH = 1e-6          # kWh -> GWh
+DIAS_RECIENTES = 45  # ventana de la sección de datos diarios recientes
 MILMILL = 1e-9      # COP -> miles de millones
 
 # ---------------------------------------------------------------------- configuración
@@ -237,6 +238,12 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
     gseg = xm.horaria("GeneSeguridad", "Recurso", ini, fin)
     disp = xm.horaria("DispoReal", "Recurso", ini, fin, "mean")        # kW, promedio de las horas reportadas
     cap = xm.diaria("CapEfecNeta", "Recurso", fin - timedelta(days=6), fin)
+    log.info("Últimos %s días por recurso…", DIAS_RECIENTES)
+    d_ini = corte_d - timedelta(days=DIAS_RECIENTES - 1)
+    disp_r = xm.horaria("DispoReal", "Recurso", d_ini, corte_d, "mean")    # kW, promedio de las horas reportadas en el día
+    gen_r = xm.horaria("Gene", "Recurso", d_ini, corte_d)                  # kWh del día
+    seg_r = xm.horaria("GeneSeguridad", "Recurso", d_ini, corte_d)         # kWh del día
+    cap_r = xm.diaria("CapEfecNeta", "Recurso", corte_d - timedelta(days=6), corte_d)
     emb_ag = pd.merge(xm.diaria("VoluUtilDiarEner", "Embalse", corte_d - timedelta(days=6), corte_d).rename(columns={"valor": "vol"}),
                       xm.diaria("CapaUtilDiarEner", "Embalse", corte_d - timedelta(days=6), corte_d).rename(columns={"valor": "cap"}),
                       on=["Date", "codigo"])
@@ -436,6 +443,49 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
                              "gen": [r(x, 1) for x in gen_pl.loc[c]] if c in gen_pl.index else [None] * 12})
     disp_tot_mes = disp_tec.loc[mf].sum() if mf in disp_tec.index else np.nan
 
+    # ---------------- últimos días (series diarias tal como las publica XM; sin completar días faltantes)
+    dias_r = pd.date_range(pd.Timestamp(d_ini), pd.Timestamp(corte_d), freq="D")
+    xr = [d.strftime("%Y-%m-%d") for d in dias_r]
+    por_dia = lambda df, col="valor", esc=1.0, dec=1: [r(v * esc, dec) for v in df.groupby("Date")[col].sum().reindex(dias_r).values] if len(df) else [None] * len(dias_r)
+    ultimo_dia = lambda df: fecha(df["Date"].max()) if len(df) else None
+    pb_r = pb.set_index("Date").reindex(dias_r)
+    vol_r = vol.set_index("Date")["pct"].reindex(dias_r)
+    apo_r, med_r = apo.groupby("Date")["valor"].sum().reindex(dias_r), med.groupby("Date")["valor"].sum().reindex(dias_r)
+    pref = lambda df: df.merge(rec[["Code", "tec"]], left_on="codigo", right_on="Code", how="left").assign(tec=lambda d: d["tec"].fillna("Sin clasificar"))
+    dr_r, gr_r, sr_r = pref(disp_r), pref(gen_r), pref(seg_r)
+    tabla_dia = lambda df, esc, dec: {t: [r(v * esc, dec) if v == v else None for v in fila]
+                                      for t, fila in df.groupby(["tec", "Date"])["valor"].sum().unstack().reindex(columns=dias_r).iterrows()} if len(df) else {}
+    disp_dia_pl = dr_r.groupby(["codigo", "Date"])["valor"].mean().unstack().reindex(columns=dias_r) / 1000 if len(dr_r) else pd.DataFrame()
+    gen_dia_pl = gr_r.groupby(["codigo", "Date"])["valor"].sum().unstack().reindex(columns=dias_r) if len(gr_r) else pd.DataFrame()
+    seg_dia_pl = sr_r.groupby(["codigo", "Date"])["valor"].sum().unstack().reindex(columns=dias_r) if len(sr_r) else pd.DataFrame()
+    cap_r_ult = cap_r.sort_values("Date").drop_duplicates("codigo", keep="last").set_index("codigo")["valor"] / 1000 if len(cap_r) else cap_ult
+    lista = lambda fila, esc, dec: [r(v * esc, dec) if v == v else None for v in fila]
+    plantas_r = []
+    for c in disp_dia_pl.index:
+        v = disp_dia_pl.loc[c]
+        if not np.isfinite(v.values.astype(float)).any():
+            continue
+        plantas_r.append({"c": c, "n": str(info["Name"].get(c, c)),
+                          "ag": nombres.get(str(info["CompanyCode"].get(c, "")), str(info["CompanyCode"].get(c, ""))),
+                          "tec": str(info["tec"].get(c, "Sin clasificar")), "cap": r(cap_r_ult.get(c, np.nan), 1),
+                          "disp": lista(v.values, 1, 1),
+                          "gen": lista(gen_dia_pl.loc[c].values, 1 / 24000, 1) if c in gen_dia_pl.index else [None] * len(dias_r),
+                          "seg": lista(seg_dia_pl.loc[c].values, GWH, 3) if c in seg_dia_pl.index else [None] * len(dias_r)})
+    reciente = {
+        "x": xr, "dias": DIAS_RECIENTES,
+        "ultimo": {"precio": ultimo_dia(pb), "demanda": ultimo_dia(dem), "generacion": ultimo_dia(gen), "embalse": ultimo_dia(vol),
+                   "aportes": ultimo_dia(apo), "disponibilidad": ultimo_dia(disp_r), "gen_recurso": ultimo_dia(gen_r),
+                   "seguridad": ultimo_dia(seg_r), "capacidad": ultimo_dia(cap_r)},
+        "precio": [r(v, 1) for v in pb_r["valor"]], "max_h": [r(v, 1) for v in pb_r["max_h"]],
+        "escasez": {m: [r(esc_d[m].get(f, np.nan), 1) for f in xr] for m in ESCASEZ},
+        "demanda": por_dia(dem, esc=GWH, dec=2), "generacion": por_dia(gen, esc=GWH, dec=2),
+        "embalse": [r(v, 1) for v in vol_r], "aportes_pct": [r(a / m * 100, 0) if m else None for a, m in zip(apo_r, med_r)],
+        "aportes": [r(v * GWH, 1) for v in apo_r],
+        "disp_tec": tabla_dia(dr_r.groupby(["Date", "tec", "codigo"])["valor"].mean().reset_index() if len(dr_r) else dr_r, 1 / 1000, 0),
+        "gen_tec": tabla_dia(gr_r, GWH, 2), "seg_total": por_dia(seg_r, esc=GWH, dec=2),
+        "plantas": plantas_r,
+    }
+
     # ---------------- titulares (mismo tono que el informe)
     def signo(v, dec=1, u="%"):
         return fvar(v, dec, u) or "sin comparativo"
@@ -549,6 +599,7 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
                     "pct": [r(APO.get(p, np.nan) / MED.get(p, np.nan) * 100, 0) for p in idx12]},
         "generacion": {"x": X12, "fuentes": {f: serie(gf[f], idx12, 0) for f in fuentes},
                        "participacion": {f: r(part.get(f, 0), 1) for f in fuentes}},
+        "reciente": reciente,
         "agentes": agentes_x,
         "generadores": {"ranking": rk_gen, "hhi": r(hhi, 0), "cr3": r(cr3, 1), "grupos": top_grupos},
         "bolsa": {"x": X12, "gwh": serie(CBS, idx12, 0), "cop": serie(CBC, idx12, 1), "compradores": rk_cb, "vendedores": rk_vb},

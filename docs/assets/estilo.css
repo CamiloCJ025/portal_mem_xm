@@ -193,3 +193,8 @@ button, select, input { font: inherit; color: inherit; }
 .tabla tr.elegible:hover td { background: var(--fondo-suave); }
 .tabla tr[aria-selected="true"] td { background: var(--celeste-area); }
 .tabla .sin-dato { min-height: 5rem; }
+
+/* ---------- filtros de la sección de últimos días */
+.filtros__grupo { display: grid; gap: .25rem; }
+.filtros__rotulo { font-size: .8rem; color: var(--gris); }
+.filtros .segmentado--chico button { padding: .4rem .7rem; font-size: .85rem; }
