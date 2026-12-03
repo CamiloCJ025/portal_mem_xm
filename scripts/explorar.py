@@ -8,9 +8,9 @@ print(m.columns.tolist())
 ids = ["RestAliv", "RestSinAliv", "DemaReal", "DemaRealReg", "DemaRealNoReg", "DemaCome", "DemaSIN", "CompContEner", "VentContEner",
        "PrecOferDesp", "DispoDeclarada", "DispoCome", "DispoReal", "PrecPromContRegu", "PrecPromContNoRegu", "PrecEsca", "PrecEscaAct",
        "PrecEscaMarg", "PrecEscaPon", "PrecEscaSup", "PrecEscaInf", "EscDemUPMEMedio", "GeneSeguridad", "GeneIdea"]
-col = [c for c in m.columns if "Id" in c or "Metric" in c][0]
+col = "MetricId"
 print(m[m[col].isin(ids)].to_string())
-r = x.listado("ListadoRecursos")
+print(m[m[col].str.contains("Esca|Rest|Dema|Dispo|Ofer|Cont", na=False)][["MetricId","MetricName","Entity","Type","MetricUnits"]].to_string()); raise SystemExit
 t = r[r["Type"].str.upper().str.contains("TERM", na=False)][["Code", "Name", "Type", "EnerSource"]].drop_duplicates("Code")
 print(t["EnerSource"].value_counts(dropna=False).to_string())
 print(t[t["Name"].str.contains("SIERRA|VALLE|EMCALI|DORADA|CANDELARIA|FLORES|TEBSA", na=False)].to_string())
