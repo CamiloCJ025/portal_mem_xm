@@ -1,0 +1,186 @@
+"""Pruebas de scripts/actualizar_datos.py y scripts/xm_api.py con datos sintéticos (sin red).
+
+    python -m pytest tests
+"""
+from __future__ import annotations
+
+import json
+import sys
+from datetime import date
+from pathlib import Path
+
+import pytest
+import requests
+
+RAIZ = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(RAIZ / "scripts"), str(RAIZ / "tests")]
+
+import actualizar_datos as A  # noqa: E402
+import fake_xm  # noqa: E402
+import xm_api  # noqa: E402
+
+
+def construir(**kw):
+    xm, sm = fake_xm.FakeXM(), fake_xm.FakeSIMEM()
+    d = A.construir(xm, sm, None)
+    json.dumps(d)
+    return d, xm, sm
+
+
+@pytest.fixture(autouse=True)
+def limpio():
+    fake_xm.reiniciar()
+    yield
+    fake_xm.reiniciar()
+
+
+@pytest.fixture(scope="module")
+def base():
+    fake_xm.reiniciar()
+    return construir()
+
+
+# ---------------------------------------------------------------- lectura correcta del mercado
+def test_bolsa_frente_a_escasez_de_activacion(base):
+    d, _, _ = base
+    k = next(x for x in d["precio"]["kpis"] if "escasez" in x["rotulo"])
+    assert "activación" in k["rotulo"]
+    assert k["valor"] == "40"                       # 600 / 1.500
+    assert "40% del precio de escasez de activación" in d["titulares"]["tablero"]
+
+
+def test_escasez_solo_activacion_y_ponderado(base):
+    d, xm, _ = base
+    assert set(d["escasez"]["nombres"]) == {"PrecEscaAct", "PrecEscaPon"}
+    pedidas = {m for m, _ in xm.llamadas}
+    assert not pedidas & {"PrecEscaMarg", "PrecEscaSup", "PrecEscaInf"}
+    assert "bolsa promedió" not in d["titulares"]["escasez"]
+
+
+def test_curva_futura_en_titular_con_primeros_12_meses_publicados(base):
+    d, _, _ = base
+    t = d["titulares"]["contratos_mercado"]
+    assert "dic-26 a nov-27" in t and "promedia" in t
+
+
+def test_tablero_tiene_indicador_de_contratos_futuros_y_no_generacion_12m(base):
+    d, _, _ = base
+    rot = [k["rotulo"] for k in d["kpis"]]
+    assert not any(r.startswith("Generación del SIN") for r in rot)
+    assert any("Contratos con entrega futura" in r for r in rot)
+    assert all("seccion" not in k for k in d["kpis"])
+
+
+def test_embalse_del_tablero_al_cierre_del_mes(base):
+    d, _, _ = base
+    k = next(x for x in d["kpis"] if x["rotulo"].startswith("Embalses"))
+    assert "oct-26" in k["rotulo"] and "Estatuto" not in k["nota"]
+    assert d["ultimo_dia"]["fecha"] == "30 de noviembre de 2026"
+    assert d["ultimo_dia"]["precio"] == 600.0 and d["ultimo_dia"]["embalse"] == 75.0
+
+
+def test_titulares_sin_cifras_repetidas_de_demanda_y_bolsa(base):
+    d, _, _ = base
+    t = d["titulares"]
+    assert "bolsa promedió" not in t["rest_tarifa"]
+    assert "GWh en oct-26" not in t["demanda_real"]
+    assert "GWh)" not in t["seguridad"]
+
+
+# ---------------------------------------------------------------- confianza en el dato
+def test_xm_registra_las_consultas_que_fallan(monkeypatch):
+    monkeypatch.setattr(xm_api.time, "sleep", lambda s: None)
+    xm = xm_api.XM()
+    def falla(*a, **k):
+        raise requests.ConnectionError("sin red")
+    monkeypatch.setattr(xm.s, "post", falla)
+    assert xm.tramo("daily", "DemaSIN", "Sistema", date(2026, 10, 1), date(2026, 10, 31)).empty
+    assert xm.fallas == [{"fuente": "Sinergox", "metrica": "DemaSIN (Sistema)", "desde": "2026-10-01", "hasta": "2026-10-31"}]
+
+
+def test_simem_registra_las_consultas_que_fallan(monkeypatch):
+    monkeypatch.setattr(xm_api.time, "sleep", lambda s: None)
+    sm = xm_api.SIMEM()
+    monkeypatch.setattr(sm.s, "get", lambda *a, **k: (_ for _ in ()).throw(requests.Timeout("lento")))
+    assert sm.tramo("178428", date(2026, 1, 1), date(2026, 1, 31)) == []
+    assert sm.fallas[0]["fuente"] == "SIMEM" and sm.fallas[0]["metrica"] == "178428"
+
+
+def test_meta_publica_las_fallas():
+    xm, sm = fake_xm.FakeXM(), fake_xm.FakeSIMEM()
+    xm.fallas.append({"fuente": "Sinergox", "metrica": "VentContEner (Agente)", "desde": "2026-07-01", "hasta": "2026-07-31"})
+    d = A.construir(xm, sm, None)
+    assert d["meta"]["fallas"][0]["metrica"] == "VentContEner (Agente)"
+
+
+def test_validar_rechaza_series_clave_vacias():
+    fake_xm.SIN_PUBLICAR.add("PrecBolsNaci")
+    d = A.construir(fake_xm.FakeXM(), fake_xm.FakeSIMEM(), None)
+    with pytest.raises(A.DatosIncompletos, match="precio de bolsa"):
+        A.validar(d)
+
+
+def test_validar_acepta_datos_completos(base):
+    A.validar(base[0])
+
+
+def test_variacion_del_precio_12m_exige_meses_completos_en_ambos_periodos():
+    fake_xm.HUECOS["PrecBolsNaci"] = [date(2025, 3, 10)]      # mes del periodo anterior incompleto
+    d = A.construir(fake_xm.FakeXM(), fake_xm.FakeSIMEM(), None)
+    k = next(x for x in d["kpis"] if x["rotulo"] == "Precio promedio de 12 meses")
+    assert k["variacion"].startswith("sin comparativo")
+
+
+def test_saltos_de_costos_de_mas_de_3_veces(base):
+    d, _, _ = base
+    s = {x["mes"]: x for x in d["restricciones"]["saltos"]}
+    assert set(s) == {"jul-26", "ago-26"}
+    assert s["jul-26"]["serie"] == "Restricciones aliviadas" and s["jul-26"]["factor"] < 1
+
+
+# ---------------------------------------------------------------- foco y limpieza
+def test_no_descarga_metricas_sin_uso(base):
+    _, xm, sm = base
+    pedidas = [m for m, _ in xm.llamadas]
+    assert "CompContEner" not in pedidas
+    assert ("VoluUtilDiarEner", "Sistema") not in xm.llamadas        # por embalse sí se usa
+    assert ("VentContEner", "Sistema") not in xm.llamadas
+    assert ("GeneIdea", "Sistema") not in xm.llamadas
+    assert pedidas.count("PrecEsca") <= 1
+    assert pedidas.count("CapEfecNeta") == 1
+    assert sm.llamadas.count("178428") == 1
+    assert "710e77" not in sm.llamadas
+
+
+def test_json_sin_campos_muertos(base):
+    d, _, _ = base
+    assert "generadores" not in d
+    for k in ("real", "ideal", "programada", "fuera_merito", "merito", "por_combustible"):
+        assert k not in d["termicas"], k
+    for k in ("real", "ideal"):
+        assert k not in d["seguridad"], k
+    assert "ventas" not in d["contratos"] and "vendedores" not in d["contratos"]
+    assert "compradores" not in d["bolsa"] and "vendedores" not in d["bolsa"]
+    for k in ("generacion", "generadores"):
+        assert k not in d["titulares"], k
+    assert "mensual" not in d["escasez"] and "unitario" not in d["restricciones"]
+    assert "participacion" not in d["generacion"] and "dev_upme" not in d["demanda"]
+    assert "mes_largo" not in d["meta"] and "ofertas" not in d["reciente"]["ultimo"]
+    for k in ("pps", "minimo", "maximo", "ic_inf", "ic_sup", "bilateral_publicacion", "anual"):
+        assert k not in d["sicep"], k
+    assert "areas" not in d["cnd"]
+
+
+def test_sin_categorias_en_cero(base):
+    d, _, _ = base
+    assert "Sin clasificar" not in d["tecnologias"]["series"]
+    assert "Sin clasificar" not in d["tecnologias"]["ideal"]
+    assert "Sin clasificar" not in d["generacion"]["fuentes"]
+
+
+def test_embalses_por_agente_con_nombre_de_grupo_y_capacidad(base):
+    d, _, _ = base
+    ag = {x["agente"]: x for x in d["embalses"]["agentes"]}
+    assert "EPM" in ag and not any(n.endswith(" Gen") for n in ag)
+    assert ag["EPM"]["capacidad"] == 30.0                    # 3e7 kWh = 30 GWh
+    assert d["meta"]["embalses_sin_agente"] == ["EMBALSE NUEVO"]
