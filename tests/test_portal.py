@@ -282,3 +282,23 @@ def test_puente_suma_todos_los_registros_horarios_y_por_agente_con_la_ultima_ver
     total = 2e6 * 24 * 2 * 31 / 1e9                                   # 24 horas × 2 agentes × 31 días, última versión
     assert pu["conceptos"]["DIRGT"]["v"][0] == pytest.approx(total, abs=0.01)
     assert pu["residuo"][0] == pytest.approx(4.0 - 1.0 - total, abs=0.01)
+
+
+# ---------------------------------------------------------------- proyección de demanda: Sinergox + SIMEM (c10ec7)
+def test_upme_extiende_el_escenario_medio_con_simem(base):
+    d, _, sm = base
+    u = d["demanda"]["upme"]
+    assert "c10ec7" in sm.llamadas
+    assert u["x"][-1] == "oct-31"                                  # 60 meses de SIMEM
+    i_sin, i_sim = u["x"].index("dic-26"), u["x"].index("ene-27")
+    assert u["fuente_medio"][i_sin] == "Sinergox" and u["fuente_medio"][i_sim] == "SIMEM"
+    assert u["medio"][i_sin] == pytest.approx(7.6e9 * 1e-6, abs=1)   # Sinergox manda donde publica
+    assert u["medio"][i_sim] == 7620.0                              # SIMEM: última proyección (sin el +50 de la anterior)
+    assert u["bajo"][i_sim] is None and u["alto"][i_sim] is None    # alto y bajo solo donde Sinergox los publica
+    assert u["publicacion_simem"] == "1 de octubre de 2026"
+
+
+def test_titular_upme_con_los_proximos_12_meses(base):
+    d, _, _ = base
+    t = d["titulares"]["upme"]
+    assert "próximos 12 meses (nov-26 a oct-27)" in t and "TWh" in t

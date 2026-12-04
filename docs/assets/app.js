@@ -668,10 +668,7 @@
     const dm = D.demanda;
     G.dibujar($("g-demanda"), { x: M(dm.x), dec: 0, suf: " GWh", dec2: 1, suf2: "%", series: [
       B("Este periodo", M(dm.actual), C.azul), B("Año anterior", M(dm.anterior), C.claro), L("Variación anual (eje derecho)", M(dm.var), C.navy, { eje: 2 })] });
-    const u = dm.upme, iu = Math.max(0, u.x.indexOf(M(dm.x)[0]));
-    G.dibujar($("g-upme"), { x: u.x.slice(iu), cero: false, dec: 0, suf: " GWh", series: [
-      L("Real", u.real.slice(iu), C.azul, { grosor: 2.8 }), L("UPME escenario bajo", u.bajo.slice(iu), C.gris, { dash: true, grosor: 1.2 }),
-      L("UPME escenario medio", u.medio.slice(iu), C.navy, { dash: true, grosor: 1.5 }), L("UPME escenario alto", u.alto.slice(iu), C.celeste, { dash: true, grosor: 1.2 })] });
+    upme();
 
     // generación real vs ideal y generación de seguridad
     const sg = D.seguridad;
@@ -763,6 +760,22 @@
       B("Restricciones aliviadas", M(r.rest), C.azul), B("Desviaciones", M(r.desv), C.celeste), B("AGC", M(r.agc), C.navy)] });
   }
 
+  // ---------------- proyección de demanda de la UPME (banda de proyecciones): 12 meses reales + el horizonte elegido
+  function upme() {
+    const C = paleta(), u = D.demanda.upme;
+    const L = (n, v, c, extra) => Object.assign({ n, v, c, tipo: "linea" }, extra || {});
+    const iMes = u.x.indexOf(D.meta.mes), i0 = Math.max(0, iMes - 11);
+    const i1 = iMes < 0 ? u.x.length : Math.min(u.x.length, iMes + 1 + S.hsicep);
+    const t = (a) => (a || []).slice(i0, i1), x = u.x.slice(i0, i1);
+    const iSim = (u.fuente_medio || []).indexOf("SIMEM");
+    $("cap-upme").textContent = "Demanda real del SIN y proyección de la UPME (GWh por mes)" +
+      (iSim >= 0 ? `. Escenario medio de Sinergox hasta ${u.x[iSim - 1] || u.x[iSim]} y de SIMEM desde ${u.x[iSim]}` +
+        (u.publicacion_simem ? ` (proyección de la UPME del ${u.publicacion_simem})` : "") + "; los escenarios alto y bajo solo los publica Sinergox" : "");
+    G.dibujar($("g-upme"), { x, cero: false, dec: 0, suf: " GWh", series: [
+      L("Real", t(u.real), C.azul, { grosor: 2.8 }), L("UPME escenario bajo", t(u.bajo), C.gris, { dash: true, grosor: 1.2 }),
+      L("UPME escenario medio", t(u.medio), C.navy, { dash: true, grosor: 1.6 }), L("UPME escenario alto", t(u.alto), C.celeste, { dash: true, grosor: 1.2 })] });
+  }
+
   // ---------------- puente de las restricciones sin alivios a las aliviadas (SIMEM 35d7ef)
   function puente() {
     const P = (D.restricciones || {}).puente, C = paleta(), sel = $("f-puente-mes");
@@ -829,7 +842,7 @@
     $("f-puente-mes").addEventListener("change", () => D && puente());
     ["fp-tec", "fp-buscar"].forEach((id) => $(id).addEventListener("input", () => D && pruebas()));
     document.querySelectorAll("[data-hsicep]").forEach((b) => b.addEventListener("click", () => {
-      S.hsicep = +b.dataset.hsicep; guardar("mem-hsicep", S.hsicep); marcarPeriodo(); if (D) { sicep(); bandas(); }
+      S.hsicep = +b.dataset.hsicep; guardar("mem-hsicep", S.hsicep); marcarPeriodo(); if (D) { sicep(); upme(); bandas(); }
     }));
     $("dia-fecha").addEventListener("change", (ev) => { S.dia = ev.target.value; if (D) reciente(); });
     $("dia-ult").addEventListener("click", () => { if (D && D.reciente) { S.dia = ultimaFechaCon(D.reciente.precio, ventana(D.reciente.x)); reciente(); } });

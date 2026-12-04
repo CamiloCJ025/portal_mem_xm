@@ -104,6 +104,8 @@ class FakeXM:
 
     def mensual(self, metrica, entidad, ini, fin):
         self.llamadas.append((metrica, entidad))
+        if metrica.startswith("EscDemUPME"):
+            fin = min(pd.Timestamp(fin), pd.Timestamp("2026-12-31"))           # Sinergox publica la UPME hasta dic-26
         m = pd.period_range(pd.Timestamp(ini), pd.Timestamp(fin), freq="M")
         return pd.DataFrame({"Date": [p.start_time for p in m], "codigo": "Sistema", "valor": 7.6e9})
 
@@ -143,6 +145,15 @@ class FakeSIMEM:
         if ds == "a016ba":
             h = pd.date_range(pd.Timestamp(ini), pd.Timestamp(fin) + pd.Timedelta(hours=23), freq="h")
             return pd.DataFrame({"FechaPublicacion": pub, "FechaHora": h.astype(str), "PronDem": 1050.0 * 1000, "CodigoAreaOperativa": "Are0002"})
+        if ds == "c10ec7":                # cobertura fuera del SICEP: trae DemandaUPME (escenario medio) a 60 meses, varias publicaciones
+            meses_u = [m for m in pd.period_range("2026-11", "2031-10", freq="M")
+                       if pd.Timestamp(ini) <= m.start_time <= pd.Timestamp(fin)]
+            filas = []
+            for prc, pubc, extra in (("2026-09-01", "2026-10-01", 50.0), ("2026-10-01", "2026-11-01", 0.0)):   # la segunda es la vigente
+                for m in meses_u:
+                    filas.append({"FechaPublicacionCttos": pubc, "FechaPrcjDem": prc, "FechaProyectada": str(m.start_time.date()),
+                                  "CodigoDuracion": "P1M", "DemandaUPME": 7600.0 + 10 * (m - pd.Period("2026-11", "M")).n + extra})
+            return pd.DataFrame(filas)
         if ds == "35d7ef":                # conceptos adicionados a restricciones: un cargo y un alivio por día, con dos versiones
             d = pd.date_range(max(pd.Timestamp(ini), pd.Timestamp("2026-05-01")), pd.Timestamp(fin), freq="D")
             filas = [{"Fecha": str(x.date()), "CodigoVariable": c, "Valor": v * k, "Version": ver}
