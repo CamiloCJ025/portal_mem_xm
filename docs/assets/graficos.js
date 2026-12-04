@@ -40,7 +40,7 @@
       b.setAttribute("aria-pressed", cont._ocultas.has(s.n) ? "false" : "true");
       b.title = "Mostrar u ocultar";
       const i = document.createElement("i");
-      const c = typeof s.c === "function" ? s.c(1) : s.c;
+      const c = s.c;
       i.style.background = s.tipo === "area" ? (s.relleno || c) : c;
       if (s.tipo === "barra") i.className = "barra";
       if (s.tipo === "area") { i.className = "area"; i.style.borderTop = `2px solid ${c}`; }
@@ -58,7 +58,7 @@
   }
 
   /* o = { x, series: [{n, v, c, tipo:'linea'|'area'|'barra', dash, eje:2, grosor, relleno, opacidad, min}],
-           dec, dec2, suf, suf2, sufEje1, sufEje2, apiladas, fechas, cero, sinLeyenda } */
+           dec, dec2, suf, suf2, sufEje1, sufEje2, apiladas, fechas, cero } */
   function dibujar(cont, o) {
     cont._o = o;
     cont._items = null; cont._tabla = null;
@@ -66,7 +66,7 @@
     cont.innerHTML = "";
     const todas = o.series.flatMap((s) => s.v).filter((v) => v !== null && v !== undefined);
     if (!o.x || !o.x.length || !todas.length) return vacio(cont);
-    const hLey = o.sinLeyenda ? 0 : leyenda(cont, o);
+    const hLey = leyenda(cont, o);
     const vis = o.series.filter((s) => !cont._ocultas.has(s.n));
     // en pantallas estrechas el área de dibujo no se encoge por la leyenda, que ocupa varias líneas
     const W = cont.clientWidth, angosto = W < 560;
@@ -96,7 +96,7 @@
 
     const m = { t: 8, r: e2 ? (angosto ? 44 : 50) : 10, b: 26, l: angosto ? 42 : 50 };
     const iw = W - m.l - m.r, ih = H - m.t - m.b;
-    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": o.titulo || (cont.closest("figure")?.querySelector("figcaption")?.textContent) || "Gráfico" }, cont);
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": cont.closest("figure")?.querySelector("figcaption")?.textContent || "Gráfico" }, cont);
     svg.style.height = H + "px";
     const y = (v, e) => m.t + ih - ((v - e.min) / (e.max - e.min)) * ih;
     const hayBarras = o.series.some((s) => s.tipo === "barra");
@@ -155,7 +155,7 @@
           }
           const eb = s.eje === 2 && e2 ? e2 : e1, yy1 = y(y1, eb), yy0 = y(y0, eb);
           el("rect", { x: x0 + 0.5, y: yy1, width: Math.max(1, w - 1), height: Math.max(0.5, yy0 - yy1),
-                       fill: typeof s.c === "function" ? s.c(v) : s.c }, g);
+                       fill: s.c }, g);
         });
       }
     }
@@ -248,7 +248,7 @@
     });
   }
 
-  /* Tabla ordenable: cols = [{k, t, dec, num, suf}], filas = [{...}]. Clic en el encabezado para ordenar;
+  /* Tabla ordenable: cols = [{k, t, dec, num, decFila}], filas = [{...}]. Clic en el encabezado para ordenar;
      o.alElegir(fila) se llama al hacer clic en una fila. */
   function tabla(cont, cols, filas, o = {}) {
     cont._tabla = { cols, filas };
@@ -272,14 +272,14 @@
       }).join("");
       t.innerHTML = `<thead><tr>${cab}</tr></thead>`;
       const tb = document.createElement("tbody");
-      orden.slice(0, o.max || 500).forEach((f) => {
+      orden.slice(0, 500).forEach((f) => {
         const tr = document.createElement("tr");
         if (o.alElegir) { tr.tabIndex = 0; tr.className = "elegible"; if (o.elegida && o.elegida === f.c) tr.setAttribute("aria-current", "true"); }
         cols.forEach((c) => {
           const td = document.createElement("td");
           if (c.num) td.className = "num";
           const dec = c.decFila && f.dec !== undefined ? f.dec : (c.dec ?? 0);
-          td.textContent = c.num ? (f[c.k] === null || f[c.k] === undefined ? "–" : fmt(f[c.k], dec, c.suf || "")) : (f[c.k] ?? "");
+          td.textContent = c.num ? (f[c.k] === null || f[c.k] === undefined ? "–" : fmt(f[c.k], dec)) : (f[c.k] ?? "");
           tr.appendChild(td);
         });
         if (o.alElegir) {

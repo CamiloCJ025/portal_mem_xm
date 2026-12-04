@@ -19,6 +19,8 @@ log = logging.getLogger(__name__)
 
 URL_XM = "https://servapibi.xm.com.co"
 URL_SIMEM = "https://www.simem.co/backend-files/api/PublicData"
+
+
 def _vacio(*cols):
     """Tabla vacía con tipos correctos (la consulta no trajo datos)."""
     tipos = {"Date": "datetime64[ns]", "codigo": "object"}
@@ -42,6 +44,7 @@ def tramos(ini: date, fin: date, paso: int = 1) -> list[tuple[date, date]]:
 class XM:
     def __init__(self, hilos: int = 6):
         self.hilos = hilos
+        self.fallas: list[dict] = []          # consultas sin respuesta tras los reintentos (no son vacíos de XM)
         self.s = requests.Session()
         self.s.headers.update({"Content-Type": "application/json", "Accept": "application/json"})
 
@@ -55,6 +58,8 @@ class XM:
                 log.warning("XM %s %s %s (%s); reintento %d", ruta, cuerpo.get("MetricId"), cuerpo.get("StartDate"), exc, intento + 1)
                 time.sleep(2 ** intento)
         log.error("XM sin respuesta: %s", cuerpo)
+        self.fallas.append({"fuente": "Sinergox", "metrica": f"{cuerpo.get('MetricId')} ({cuerpo.get('Entity')})",
+                            "desde": cuerpo.get("StartDate"), "hasta": cuerpo.get("EndDate")})
         return {}
 
     def tramo(self, ruta: str, metrica: str, entidad: str, a: date, b: date) -> pd.DataFrame:
@@ -132,6 +137,7 @@ class XM:
 
 class SIMEM:
     def __init__(self):
+        self.fallas: list[dict] = []
         self.s = requests.Session()
         self.s.headers.update({"Accept": "application/json"})
 
@@ -144,6 +150,8 @@ class SIMEM:
             except (requests.RequestException, ValueError) as exc:
                 log.warning("SIMEM %s %s (%s); reintento %d", dataset, a, exc, intento + 1)
                 time.sleep(2 ** intento)
+        log.error("SIMEM sin respuesta: %s %s a %s", dataset, a, b)
+        self.fallas.append({"fuente": "SIMEM", "metrica": dataset, "desde": str(a), "hasta": str(b)})
         return []
 
     def dataset(self, dataset: str, ini: date, fin: date, paso: int = 1) -> pd.DataFrame:
