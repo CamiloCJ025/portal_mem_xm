@@ -359,6 +359,7 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
     ban_ag = sm.dataset("D387AB", corte_d - timedelta(days=DIAS_TERMICAS - 1), corte_d)
     ban_cnd = sm.dataset("51fea2", corte_d - timedelta(days=365), corte_d)
     conc_r = sm.dataset("35d7ef", ini, fin)                                 # conceptos adicionados a restricciones
+    upme_sm = sm.dataset("c10ec7", (mf + 1).start_time.date(), (mf + 60).end_time.date(), paso=24)   # DemandaUPME a 60 meses
 
     # ---------------- series mensuales
     idx12 = list(meses)
@@ -622,10 +623,28 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
         })
 
     # ---------------- UPME
+    # Sinergox publica los escenarios bajo, medio y alto a pocos meses; SIMEM (c10ec7, DemandaUPME) publica el escenario medio
+    # de la última proyección de la UPME a 60 meses. El medio se arma con Sinergox donde existe y se extiende con SIMEM.
     U = {e: (u.set_index(u["Date"].dt.to_period("M"))["valor"] * GWH) if len(u) else pd.Series(dtype=float) for e, u in upme.items()}
-    u_fin = max([u.index.max() for u in U.values() if len(u)] or [mf])
-    idx_u = pd.period_range(mf - 11, min(mf + MESES_FORWARD, u_fin), freq="M")
-    u_med = U["Medio"].get(mf, np.nan)
+    U_SM, pub_upme_sm = pd.Series(dtype=float), None
+    if not upme_sm.empty and {"FechaProyectada", "DemandaUPME"} <= set(upme_sm.columns):
+        t = upme_sm[upme_sm["CodigoDuracion"] == "P1M"] if "CodigoDuracion" in upme_sm.columns else upme_sm
+        orden = [c for c in ("FechaPrcjDem", "FechaPublicacionCttos") if c in t.columns]
+        t = t.sort_values(orden).drop_duplicates("FechaProyectada", keep="last")          # última proyección por mes
+        U_SM = pd.Series(pd.to_numeric(t["DemandaUPME"], errors="coerce").values,
+                         index=pd.to_datetime(t["FechaProyectada"]).dt.to_period("M")).sort_index().dropna()
+        pub_upme_sm = fecha(pd.to_datetime(t["FechaPrcjDem"]).max()) if "FechaPrcjDem" in t.columns else None
+    medio = U["Medio"].copy()
+    nuevos = [p for p in U_SM.index if pd.isna(medio.get(p, np.nan))]
+    medio = pd.concat([medio, U_SM[nuevos]]).sort_index()
+    fuente_medio = {p: ("SIMEM" if p in nuevos else "Sinergox") for p in medio.index}
+    comunes = [p for p in U_SM.index if p not in nuevos]
+    dif_upme = max((abs(U_SM[p] / U["Medio"][p] - 1) * 100 for p in comunes), default=np.nan)   # control: ¿SIMEM = escenario medio?
+    u_fin = medio.index.max() if len(medio) else mf
+    idx_u = pd.period_range(mf - 11, min(mf + 60, u_fin), freq="M")
+    u_med = medio.get(mf, np.nan)
+    prox12 = medio.reindex(pd.period_range(mf + 1, mf + 12, freq="M"))
+    upme12 = float(prox12.sum()) if prox12.notna().all() else np.nan
     dev_upme = var_pct(DEM.get(mf, np.nan), u_med)
 
     # ---------------- precios de escasez (todas las métricas publicadas)
@@ -822,8 +841,11 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
         "bolsa": f"Compras en bolsa por {fnum(cbm)} GWh (${fnum(CBC.get(mf, np.nan))} mil millones) en {mtxt}, {signo(cb_aa)} anual",
         "contratos": (f"En {mtxt}, las compras en bolsa de los comercializadores equivalen al {fnum(EXP.get(mf, np.nan), 1)}% de la demanda comercial; "
                       f"cobertura: {fnum(COB.get(mf, np.nan), 1)}%"),
-        "upme": (f"La demanda del SIN de {mtxt} quedó {fnum(abs(dev_upme), 1)}% {'por debajo' if dev_upme < 0 else 'por encima'} del escenario medio de la UPME"
-                 if not math.isnan(dev_upme) else "Sin proyección de la UPME para el mes"),
+        "upme": ((f"La demanda del SIN de {mtxt} quedó {fnum(abs(dev_upme), 1)}% {'por debajo' if dev_upme < 0 else 'por encima'} del escenario medio de la UPME"
+                  if not math.isnan(dev_upme) else "Sin proyección de la UPME para el mes")
+                 + (f"; para los próximos 12 meses ({mes_c(mf + 1)} a {mes_c(mf + 12)}) ese escenario proyecta {fnum(upme12 / 1000, 1)} TWh, "
+                    f"{signo(var_pct(upme12, DEM.reindex(idx12).sum(min_count=12)))} frente a los últimos 12 meses reales"
+                    if not math.isnan(upme12) else "")),
     }
 
     seg_mes, gen_mes = GSEG.get(mf, np.nan), GEN.get(mf, np.nan)
@@ -910,7 +932,9 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
         "demanda": {"x": X12, "actual": serie(DEM, idx12, 0), "anterior": aa(DEM),
                     "var": [r(var_pct(DEM.get(p, np.nan), DEM.get(p - 12, np.nan)), 1) for p in idx12],
                     "upme": {"x": [mes_c(p) for p in idx_u], "real": serie(DEM, idx_u, 0), "bajo": serie(U["Bajo"], idx_u, 0),
-                             "medio": serie(U["Medio"], idx_u, 0), "alto": serie(U["Alto"], idx_u, 0)}},
+                             "medio": serie(medio, idx_u, 0), "alto": serie(U["Alto"], idx_u, 0),
+                             "fuente_medio": [fuente_medio.get(p) for p in idx_u], "publicacion_simem": pub_upme_sm,
+                             "dif_simem_sinergox_pct": r(dif_upme, 2)}},
         "escasez": {"nombres": ESCASEZ,
                     "diario": {m: [r(esc_d[m].get(f, np.nan), 1) for f in pdia["Date"].dt.strftime("%Y-%m-%d")] for m in ESCASEZ}},
         "rest_tarifa": {"x": X12, "bolsa": serie(P, idx12, 1),
