@@ -77,6 +77,7 @@ button, select, input { font: inherit; color: inherit; }
 .portada { padding: 3.5rem 0 1rem; }
 .portada h1 { margin: 0; max-width: 24ch; font-size: clamp(1.9rem, 4.2vw, 3.2rem); line-height: 1.1; font-weight: 600; color: var(--navy); letter-spacing: -.01em; }
 .portada__contexto { margin: 1.1rem 0 2.5rem; color: var(--gris); max-width: 66ch; }
+.portada__contexto--pegado { margin-top: -2rem; }
 
 /* ---------- indicadores */
 .seccion--indicadores { padding-top: 3rem; }

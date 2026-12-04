@@ -56,6 +56,7 @@
       <h1 id="titular-principal">Leyendo los últimos datos publicados por XM</h1>
       <dl class="portada__cifras" id="portada-cifras"></dl>
       <p class="portada__contexto" id="contexto">Mercado de Energía Mayorista de Colombia</p>
+      <p class="portada__contexto portada__contexto--pegado" id="portada-ultimo"></p>
       <figure class="grafico">
           <div class="grafico__cabeza"><figcaption>Nivel de los embalses del SIN y precio de bolsa diario</figcaption><button type="button" class="enlace" data-csv="g-hidro-precio">Descargar CSV</button></div>
           <div id="g-hidro-precio" class="lienzo lienzo--alto"></div>
@@ -83,9 +84,9 @@
         <label class="filtros__buscar">Buscar planta o agente<input type="search" id="fr-buscar" placeholder="Nombre de la planta o del agente" autocomplete="off"></label>
       </form>
       <figure class="grafico">
-          <div class="grafico__cabeza"><figcaption id="cap-r-precio">Precio de bolsa diario y precios de escasez ($/kWh). Elija un día en el gráfico para ver su detalle.</figcaption><button type="button" class="enlace" data-csv="g-r-precio">Descargar CSV</button></div>
+          <div class="grafico__cabeza"><figcaption id="cap-r-precio">Precio de bolsa diario y precios de escasez de activación y ponderado ($/kWh). Elija un día en el gráfico para ver su detalle.</figcaption><button type="button" class="enlace" data-csv="g-r-precio">Descargar CSV</button></div>
           <div id="g-r-precio" class="lienzo"></div>
-          <p class="fuente">Fuente: XM Sinergox: PrecBolsNaci (promedio y máximo de los precios horarios del día) y los seis precios de escasez.</p>
+          <p class="fuente">Fuente: XM Sinergox: PrecBolsNaci (promedio y máximo de los precios horarios del día), PrecEscaAct (precio de escasez de activación) y PrecEscaPon (ponderado).</p>
         </figure>
 
       <div class="dia" id="dia" aria-live="polite">
@@ -102,7 +103,7 @@
           <figure class="grafico">
             <div class="grafico__cabeza"><figcaption id="cap-d-cambios">Qué cambió frente a los 7 días anteriores</figcaption><button type="button" class="enlace" data-csv="t-d-cambios">Descargar CSV</button></div>
             <div id="t-d-cambios" class="tabla"></div>
-            <p class="fuente">Fuente: XM Sinergox: PrecBolsNaci, PrecEsca, DemaSIN, Gene, AporEner, AporEnerMediHist y PorcVoluUtilDiar del sistema; DispoReal, Gene y GeneSeguridad por recurso. Referencia = promedio de los 7 días anteriores (los días sin dato no cuentan). En las filas que ya son porcentajes, el cambio se lee en la diferencia (puntos porcentuales).</p>
+            <p class="fuente">Fuente: XM Sinergox: PrecBolsNaci, PrecEscaAct, DemaSIN, Gene, AporEner, AporEnerMediHist y PorcVoluUtilDiar del sistema; DispoReal, Gene y GeneSeguridad por recurso. Referencia = promedio de los 7 días anteriores (los días sin dato no cuentan). En las filas que ya son porcentajes, el cambio se lee en la diferencia (puntos porcentuales).</p>
           </figure>
           <figure class="grafico">
           <div class="grafico__cabeza"><figcaption id="cap-d-horas">Precio de bolsa por hora</figcaption><button type="button" class="enlace" data-csv="g-d-horas">Descargar CSV</button></div>
@@ -165,14 +166,14 @@
   <section id="precio" class="seccion">
     <div class="marco">
       <h2>Precio de bolsa</h2>
-      <p class="proposito">Para ver en qué nivel está el precio frente a meses y años anteriores y qué tan cerca está de los precios de escasez.</p>
+      <p class="proposito">Para ver en qué nivel está el precio frente a meses y años anteriores y qué tan cerca está del precio de escasez de activación, a partir del cual se hacen exigibles las obligaciones de energía firme.</p>
       <p class="hallazgo" data-titular="precio"></p>
       <p class="hallazgo hallazgo--menor hallazgo--pegado" data-titular="escasez"></p>
       <div class="rejilla rejilla--lateral">
         <figure class="grafico">
-          <div class="grafico__cabeza"><figcaption>Precio de bolsa diario y precios de escasez ($/kWh)</figcaption><button type="button" class="enlace" data-csv="g-precio-diario">Descargar CSV</button></div>
+          <div class="grafico__cabeza"><figcaption>Precio de bolsa diario y precios de escasez de activación y ponderado ($/kWh)</figcaption><button type="button" class="enlace" data-csv="g-precio-diario">Descargar CSV</button></div>
           <div id="g-precio-diario" class="lienzo"></div>
-          <p class="fuente">Fuente: XM Sinergox: PrecBolsNaci (promedio y máximo horario) y los seis precios de escasez publicados: PrecEsca, PrecEscaAct, PrecEscaMarg, PrecEscaPon, PrecEscaSup y PrecEscaInf.</p>
+          <p class="fuente">Fuente: XM Sinergox: PrecBolsNaci (promedio y máximo horario), PrecEscaAct (precio de escasez de activación) y PrecEscaPon (precio de escasez ponderado).</p>
         </figure>
         <dl class="cifras" id="kpis-precio"></dl>
       </div>
@@ -197,18 +198,11 @@
       <h2>Contratos</h2>
       <p class="proposito">Para comparar el precio de bolsa con el de contratos vigentes y con lo que el mercado está pactando para entregas futuras.</p>
       <p class="hallazgo" data-titular="contratos_mercado"></p>
-      <div class="rejilla rejilla--dos">
-        <figure class="grafico">
-          <div class="grafico__cabeza"><figcaption>Precio de bolsa frente al precio promedio de contratos ($/kWh)</figcaption><button type="button" class="enlace" data-csv="g-contratos">Descargar CSV</button></div>
-          <div id="g-contratos" class="lienzo"></div>
-          <p class="fuente">Fuente: XM Sinergox: PrecBolsNaci, PrecPromContRegu y PrecPromContNoRegu.</p>
-        </figure>
-        <figure class="grafico">
-          <div class="grafico__cabeza"><figcaption id="cap-forward">Contratos con entrega futura, SIMEM ($/kWh)</figcaption><button type="button" class="enlace" data-csv="g-forward">Descargar CSV</button></div>
-          <div id="g-forward" class="lienzo"></div>
-          <p class="fuente">Fuente: XM SIMEM: conjunto 178428, precios de contratos con entrega futura (última publicación).</p>
-        </figure>
-      </div>
+      <figure class="grafico">
+        <div class="grafico__cabeza"><figcaption>Precio de bolsa frente al precio promedio de contratos ($/kWh)</figcaption><button type="button" class="enlace" data-csv="g-contratos">Descargar CSV</button></div>
+        <div id="g-contratos" class="lienzo"></div>
+        <p class="fuente">Fuente: XM Sinergox: PrecBolsNaci, PrecPromContRegu y PrecPromContNoRegu.</p>
+      </figure>
       <div class="bloque" id="sicep">
         <h3>Convocatorias del SICEP para el mercado regulado</h3>
         <p class="proposito">Para saber a qué precio quedó comprometida la energía del mercado regulado en los próximos meses, cómo se compara con los contratos entre agentes y qué tan dispersos son esos precios entre comercializadores.</p>
@@ -219,18 +213,11 @@
           <div id="g-sicep-curva" class="lienzo"></div>
           <p class="fuente">Fuente: SIMEM 48e773: precios futuros y estadísticas de los contratos de convocatorias del SICEP para el mercado regulado (precio promedio ponderado por las cantidades de energía comprometidas, percentiles 5 y 95), última publicación. SIMEM 178428: precio promedio ponderado de los contratos entre agentes, última publicación.</p>
         </figure>
-        <div class="rejilla rejilla--dos">
-          <figure class="grafico">
+        <figure class="grafico">
           <div class="grafico__cabeza"><figcaption id="cap-sicep-horario">Precio por hora de los contratos del SICEP ($/kWh)</figcaption><button type="button" class="enlace" data-csv="g-sicep-horario">Descargar CSV</button></div>
           <div id="g-sicep-horario" class="lienzo"></div>
           <p class="fuente">Fuente: SIMEM 3cf0d1: precios horarios futuros de los contratos de convocatorias del SICEP para el mercado regulado, última publicación. Promedio de 12 meses = promedio simple del PPP de cada hora en los 12 meses siguientes.</p>
         </figure>
-          <figure class="grafico">
-          <div class="grafico__cabeza"><figcaption>Convocatorias, contratos y agentes del SICEP por año</figcaption><button type="button" class="enlace" data-csv="g-sicep-anual">Descargar CSV</button></div>
-          <div id="g-sicep-anual" class="lienzo"></div>
-          <p class="fuente">Fuente: SIMEM 710e77: estadísticas anuales de las convocatorias del SICEP para el mercado regulado.</p>
-        </figure>
-        </div>
         <form class="filtros" onsubmit="return false">
           <label>Vinculación<select id="fs-vinc"><option value="">Todas</option></select></label>
           <label class="filtros__buscar">Buscar comercializador<input type="search" id="fs-com" placeholder="Nombre o código SIC" autocomplete="off"></label>
@@ -273,7 +260,7 @@
         <figure class="grafico">
           <div class="grafico__cabeza"><figcaption>Volumen útil de los embalses por agente al último día (%)</figcaption><button type="button" class="enlace" data-csv="g-embalse-agentes">Descargar CSV</button></div>
           <div id="g-embalse-agentes" class="barras-h"></div>
-          <p class="fuente">Fuente: XM Sinergox: VoluUtilDiarEner y CapaUtilDiarEner por embalse. Cada embalse se asigna a la central que lo usa con una tabla propia de este portal, y la central a su agente según ListadoRecursos.</p>
+          <p class="fuente">Fuente: XM Sinergox: VoluUtilDiarEner y CapaUtilDiarEner por embalse. Cada embalse se asigna a la central que lo usa con una tabla propia de este portal, y la central a su agente según ListadoRecursos; el agente se muestra por su grupo (prefijo de código SIC). Al lado de cada porcentaje, la capacidad útil de ese agente.</p>
         </figure>
       </div>
     </div>
@@ -283,13 +270,7 @@
     <div class="marco">
       <h2>Demanda</h2>
       <p class="proposito">Para ver cuánta energía consume el sistema, cómo cambia frente al año anterior y cómo va frente a la proyección de la UPME.</p>
-      <p class="hallazgo" data-titular="demanda_real"></p>
-      <figure class="grafico">
-          <div class="grafico__cabeza"><figcaption>Demanda real del sistema por tipo de mercado (GWh)</figcaption><div class="segmentado segmentado--chico" role="group" aria-label="Vista"><button type="button" data-vistadem="mensual">Mensual</button><button type="button" data-vistadem="diaria">Diaria</button></div><button type="button" class="enlace" data-csv="g-demanda-real">Descargar CSV</button></div>
-          <div id="g-demanda-real" class="lienzo"></div>
-          <p class="fuente">Fuente: XM Sinergox: DemaReal, DemaRealReg y DemaRealNoReg (demanda de usuarios regulados y no regulados del SIN, sin alumbrado público).</p>
-        </figure>
-      <p class="hallazgo hallazgo--menor" data-titular="demanda"></p>
+      <p class="hallazgo" data-titular="demanda"></p>
       <p class="hallazgo hallazgo--menor hallazgo--pegado" data-titular="upme"></p>
       <div class="rejilla rejilla--dos">
         <figure class="grafico">
@@ -303,6 +284,12 @@
           <p class="fuente">Fuente: XM Sinergox: DemaSIN y EscDemUPMEBajo, EscDemUPMEMedio, EscDemUPMEAlto (proyección de demanda de energía de la UPME).</p>
         </figure>
       </div>
+      <p class="hallazgo hallazgo--menor" data-titular="demanda_real"></p>
+      <figure class="grafico">
+          <div class="grafico__cabeza"><figcaption>Demanda real del sistema por tipo de mercado (GWh)</figcaption><div class="segmentado segmentado--chico" role="group" aria-label="Vista"><button type="button" data-vistadem="mensual">Mensual</button><button type="button" data-vistadem="diaria">Diaria</button></div><button type="button" class="enlace" data-csv="g-demanda-real">Descargar CSV</button></div>
+          <div id="g-demanda-real" class="lienzo"></div>
+          <p class="fuente">Fuente: XM Sinergox: DemaReal, DemaRealReg y DemaRealNoReg (demanda de usuarios regulados y no regulados del SIN, sin alumbrado público). La línea del año anterior es DemaReal total; la parte que XM no desagrega en regulada y no regulada se informa en el texto, no como barra.</p>
+        </figure>
       <div class="bloque" id="cnd">
         <h3>Pronóstico de demanda del CND frente a la demanda real</h3>
         <p class="proposito">Para ver cuánta demanda esperaba el Centro Nacional de Despacho en la semana más reciente publicada y qué tan cerca estuvo de la demanda real, hora a hora y día a día.</p>
@@ -313,18 +300,11 @@
           <div id="g-cnd-horas" class="lienzo lienzo--alto"></div>
           <p class="fuente">Fuente: SIMEM a016ba: pronóstico del CND de demanda por área operativa (última publicación de cada hora, suma de las áreas). Demanda real: XM Sinergox DemaReal del sistema y, para las horas que Sinergox aún no publica, SIMEM 14fabb (Demanda real nacional).</p>
         </figure>
-        <div class="rejilla rejilla--lateral">
-          <figure class="grafico">
+        <figure class="grafico">
           <div class="grafico__cabeza"><figcaption id="cap-cnd-dias">Pronóstico del CND y demanda real por día (GWh) y desviación (%)</figcaption><button type="button" class="enlace" data-csv="g-cnd-dias">Descargar CSV</button></div>
           <div id="g-cnd-dias" class="lienzo"></div>
           <p class="fuente">Fuente: SIMEM a016ba y demanda real horaria (XM Sinergox DemaReal; SIMEM 14fabb para las horas más recientes). Solo días con las 24 horas publicadas. Desviación = (pronóstico − real) ÷ real.</p>
         </figure>
-          <figure class="grafico">
-          <div class="grafico__cabeza"><figcaption id="cap-cnd-areas">Pronóstico de la semana por área operativa (GWh)</figcaption><button type="button" class="enlace" data-csv="g-cnd-areas">Descargar CSV</button></div>
-          <div id="g-cnd-areas" class="barras-h"></div>
-          <p class="fuente">Fuente: SIMEM a016ba: pronóstico del CND por área operativa, código tal como lo publica SIMEM.</p>
-        </figure>
-        </div>
       </div>
     </div>
   </section>
@@ -472,15 +452,12 @@
         <label>Actividad
           <select id="f-actividad">
             <option value="">Todas</option>
-            <option value="Generación">Generación</option>
-            <option value="Comercialización">Comercialización</option>
-            <option value="Distribución">Distribución</option>
           </select>
         </label>
         <label>Agrupar por
           <select id="f-nivel">
             <option value="c">Agente (código SIC)</option>
-            <option value="g">Grupo empresarial</option>
+            <option value="g">Prefijo de código SIC (aproxima el grupo)</option>
           </select>
         </label>
         <label>Mostrar
@@ -543,6 +520,7 @@
       <figure class="grafico">
           <div class="grafico__cabeza"><figcaption id="cap-cargos">Restricciones aliviadas, desviaciones y AGC (miles de millones de COP)</figcaption><button type="button" class="enlace" data-csv="g-cargos">Descargar CSV</button></div>
           <div id="g-cargos" class="lienzo"></div>
+          <p class="ayuda" id="saltos-cargos"></p>
           <p class="fuente">Fuente: XM Sinergox: RestAliv, DesvMoneda y RespComerAGC. XM no publica DesvMoneda todos los días; el valor del mes suma los días publicados.</p>
         </figure>
     </div>
@@ -553,22 +531,22 @@
       <h2>Metodología</h2>
       <dl class="metodo">
         <dt>Fuente</dt><dd>API pública de XM: Sinergox (servapibi.xm.com.co) y SIMEM (simem.co), sin credenciales. Los datos se descargan cada día de forma automática y debajo de cada gráfico se indica la métrica usada.</dd>
-        <dt>Periodo</dt><dd>Hasta 12 meses con transacciones publicadas, comparados con los mismos meses del año anterior. El filtro de periodo recorta gráficos, tablas y el explorador de agentes; los indicadores corresponden al último mes con transacciones publicadas, salvo los embalses, que van al último día publicado. Las series diarias empiezan en el mismo mes que las mensuales y se extienden hasta el último día publicado.</dd>
-        <dt>Precio de bolsa</dt><dd>Promedio aritmético de los precios horarios (PrecBolsNaci). Precios de escasez: las seis métricas diarias de XM. PrecEsca es el precio de escasez que fija la CREG y se actualiza cada mes; PrecEscaAct (activación), PrecEscaMarg (marginal) y PrecEscaPon (ponderado) se calculan según la Resolución CREG 140 de 2017; PrecEscaSup y PrecEscaInf son el precio de escasez superior e inferior. "Bolsa ÷ precio de escasez" usa PrecEsca.</dd>
-        <dt>Contratos</dt><dd>PrecPromContRegu y PrecPromContNoRegu: XM los publica por hora como valor de las ventas en contratos ÷ energía vendida; el valor mensual de este portal es el promedio simple de esos valores horarios, sin ponderar por energía. Contratos con entrega futura: precio promedio ponderado (PPP) de contratos mensuales de la última publicación de SIMEM.</dd>
+        <dt>Periodo</dt><dd>Hasta 12 meses con transacciones publicadas, comparados con los mismos meses del año anterior. El filtro de periodo recorta gráficos, tablas y el explorador de agentes; los indicadores y la portada corresponden al último mes con transacciones publicadas, también los embalses (al cierre del mes); el último día publicado se informa aparte, rotulado con su fecha. Las series diarias empiezan en el mismo mes que las mensuales y se extienden hasta el último día publicado.</dd>
+        <dt>Precio de bolsa</dt><dd>Promedio aritmético de los precios horarios (PrecBolsNaci). Precios de escasez: se muestran el de activación (PrecEscaAct), el valor de bolsa a partir del cual se hacen exigibles las obligaciones de energía firme y que la CREG define como el mayor entre el precio de escasez de la Resolución 071 de 2006 y el precio marginal de escasez, y el ponderado (PrecEscaPon). "Bolsa ÷ precio de escasez de activación" usa PrecEscaAct. XM publica también PrecEsca, PrecEscaMarg, PrecEscaSup y PrecEscaInf; no se grafican porque no son el umbral de activación (PrecEscaMarg y PrecEscaSup coinciden con PrecEscaAct en los datos publicados).</dd>
+        <dt>Contratos</dt><dd>PrecPromContRegu y PrecPromContNoRegu: XM los publica por hora como valor de las ventas en contratos ÷ energía vendida; el valor mensual de este portal es el promedio simple de esos valores horarios, sin ponderar por energía. Contratos con entrega futura: precio promedio ponderado (PPP) de los contratos mensuales entre agentes de la última publicación de SIMEM (conjunto 178428); el indicador del tablero es el promedio simple de los 12 primeros meses de entrega publicados.</dd>
         <dt>Hidrología</dt><dd>Volumen útil del SIN (PorcVoluUtilDiar) y aportes hídricos (AporEner) frente a la media histórica que publica XM (AporEnerMediHist). Estacionalidad: cada mes del año en curso frente al promedio, mínimo y máximo del mismo mes en los cinco años anteriores, solo con meses completos. Estatuto: resultado de la evaluación del Estatuto para Situaciones de Riesgo de Desabastecimiento que publica SIMEM (conjunto ebc2d1), tal como se publica.</dd>
-        <dt>Demanda</dt><dd>Tres métricas de XM con usos distintos. Demanda del SIN (DemaSIN): calculada con la generación neta; se compara con la proyección de la UPME. Demanda real (DemaReal): usuarios regulados y no regulados, sin alumbrado público; DemaRealReg + DemaRealNoReg no siempre suman DemaReal, y la diferencia se muestra aparte. Demanda comercial (DemaCome): demanda de los comercializadores más su participación en las pérdidas del STN y los consumos propios de los generadores; se usa para cobertura y restricciones por kWh.</dd>
+        <dt>Demanda</dt><dd>Tres métricas de XM con usos distintos. Demanda del SIN (DemaSIN) es la cifra de referencia del portal: calculada con la generación neta; se compara con la proyección de la UPME. Demanda real (DemaReal): usuarios regulados y no regulados, sin alumbrado público; DemaRealReg + DemaRealNoReg no siempre suman DemaReal, y la diferencia se muestra aparte. Demanda comercial (DemaCome): demanda de los comercializadores más su participación en las pérdidas del STN y los consumos propios de los generadores; se usa para cobertura y restricciones por kWh.</dd>
         <dt>Generación de seguridad</dt><dd>Suma de GeneSeguridad de todos los recursos; su porcentaje se calcula sobre la generación real del sistema (Gene). Tecnología y energético según el tipo y la fuente de energía de ListadoRecursos; los tipos o combustibles que el portal no reconoce se muestran como "Sin clasificar" o "Térmica sin clasificar".</dd>
         <dt>Disponibilidad</dt><dd>DispoReal por recurso, promedio de las horas reportadas en cada mes, en MW. La disponibilidad por tecnología es la suma de esos promedios de las plantas que reportan DispoReal (plantas despachadas centralmente). Disponibilidad sobre capacidad = DispoReal ÷ CapEfecNeta más reciente del recurso. Generación promedio en MW = energía del día ÷ 24 h.</dd>
-        <dt>Restricciones por kWh</dt><dd>RestAliv (o RestSinAliv) del mes ÷ demanda comercial (DemaCome) del mes. Es un cálculo con datos de XM, no la componente tarifaria que aplica cada comercializador.</dd>
-        <dt>Agentes</dt><dd>Por código SIC o agrupados por las tres primeras letras del código SIC. Esa agrupación es una aproximación: no reúne filiales de un mismo grupo empresarial con prefijos distintos. HHI: suma de los cuadrados de las participaciones en porcentaje.</dd>
+        <dt>Restricciones por kWh</dt><dd>RestAliv (o RestSinAliv) del mes ÷ demanda comercial (DemaCome) del mes. Es un cálculo con datos de XM, no la componente tarifaria que aplica cada comercializador. Un cambio de más de 3 veces frente al mes anterior en restricciones, desviaciones o AGC se señala debajo del gráfico para validarlo; no se corrige.</dd>
+        <dt>Agentes</dt><dd>Por código SIC o agrupados por las tres primeras letras del código SIC (prefijo). Esa agrupación es una aproximación: no reúne filiales de un mismo grupo empresarial con prefijos distintos. HHI: suma de los cuadrados de las participaciones en porcentaje.</dd>
         <dt>Fuentes combinadas</dt><dd>Cuando XM Sinergox y SIMEM publican el mismo dato, se usa Sinergox y se completan con SIMEM las horas o días más recientes que Sinergox aún no publica; la fuente de cada gráfico lo indica.</dd>
         <dt>SICEP</dt><dd>Sistema Centralizado de Información de Convocatorias Públicas. Los precios futuros son los de la última publicación de SIMEM; PPP es el precio promedio ponderado por la energía comprometida de cada contrato y PPS el promedio simple.</dd>
         <dt>Pronóstico del CND</dt><dd>SIMEM publica el pronóstico horario por área operativa después de la semana a la que corresponde; aquí se toma la última publicación de cada hora y la suma de las áreas, y se compara con la demanda real horaria. Un día cuya demanda real horaria suma menos del 90% de la demanda del SIN (DemaSIN) del mismo día se toma como publicación parcial y no se compara.</dd>
         <dt>Seguimiento térmico</dt><dd>Plantas de tipo térmico según ListadoRecursos con generación programada en el despacho (GeneProgDesp) en la ventana, es decir, despachadas centralmente. ENFICC y OEF de un día con menos plantas publicadas que el resto de la ventana se muestran vacías. Generación en mérito = generación real − generación fuera de mérito (GeneFueraMerito). Una planta "genera" un día si su Gene del día es mayor que cero; los días que XM aún no publica quedan vacíos.</dd>
         <dt>Cobertura</dt><dd>100% menos las compras en bolsa de los agentes con actividad de comercialización sobre la demanda comercial.</dd>
         <dt>Detalle de un día</dt><dd>El día elegido se compara con el promedio de los 7 días anteriores; si no hay 7 días previos en la serie, no se muestra referencia. Se muestran cifras, no causas.</dd>
-        <dt>Datos incompletos</dt><dd id="incompletos">Si a un mes cerrado le faltan días en la publicación de XM, se muestra sin dato, también en las cifras por agente y en los totales de 12 meses; no se completa ni se estima.</dd>
+        <dt>Datos incompletos</dt><dd id="incompletos">Si a un mes cerrado le faltan días en la respuesta de XM, se muestra sin dato, también en las cifras por agente y en los totales de 12 meses; no se completa ni se estima. Las consultas que no responden tras los reintentos se listan aparte, y si falta una serie clave no se publica la actualización.</dd>
       </dl>
       <p class="descarga">Todos los datos de esta página están en <a href="data/mem.json">data/mem.json</a>.</p>
     </div>

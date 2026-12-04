@@ -2,10 +2,8 @@
 (function () {
   const $ = (id) => document.getElementById(id);
   const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const esc_ = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento: solo esta visita */ } };
   const leer = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
-  const ESTADO = { verde: "--verde", ambar: "--ambar", rojo: "--rojo", gris: "--gris-suave" };
   const VARIABLE = { gen: "generación real", cb: "compras en bolsa", vb: "ventas en bolsa", vc: "ventas en contratos" };
   const VARIABLE_ART = { gen: "la generación real", cb: "las compras en bolsa", vb: "las ventas en bolsa", vc: "las ventas en contratos" };
 
@@ -13,8 +11,8 @@
   const S = { periodo: +(leer("mem-periodo") || 12), unidad: "gwh", agrupa: "tec", vistadem: "mensual", planta: null,
               ventana: +(leer("mem-ventana") || 45), plantaR: null, dia: null,
               vterm: +(leer("mem-vterm") || 90), hsicep: +(leer("mem-hsicep") || 24) };
-  const ESC_DASH = { PrecEsca: "6 4", PrecEscaAct: "10 5", PrecEscaMarg: "2 4", PrecEscaPon: "6 3 2 3", PrecEscaSup: "4 6", PrecEscaInf: "8 3" };
-  const ESC_COLOR = { PrecEsca: "--rojo", PrecEscaAct: "--ambar", PrecEscaMarg: "--navy", PrecEscaPon: "--verde", PrecEscaSup: "--celeste", PrecEscaInf: "--gris-suave" };
+  const ESC_DASH = { PrecEscaAct: "10 5", PrecEscaPon: "6 3 2 3" };
+  const ESC_COLOR = { PrecEscaAct: "--rojo", PrecEscaPon: "--ambar" };
   const TEC_COLOR = { "Hidráulica": "--azul", "Térmica": "--navy", "Solar": "--verde", "Eólica": "--celeste", "Cogeneración": "--gris-suave" };
   const suma = (v) => ultimos(v).reduce((a, b) => a + (b || 0), 0);
   const prom = (v) => { const x = ultimos(v).filter((y) => y !== null && y !== undefined); return x.length ? x.reduce((a, b) => a + b, 0) / x.length : null; };
@@ -53,41 +51,50 @@
     d.innerHTML = `<p class="ind__rotulo">${esc(k.rotulo)}</p>` +
       `<p class="ind__valor">${esc(k.valor)}<span class="ind__unidad">${esc(k.unidad)}</span></p>` +
       (k.variacion ? `<p class="ind__variacion">${esc(k.variacion)}</p>` : "") +
-      (k.semaforo ? `<span class="ind__estado" data-estado="${esc(k.semaforo)}">${esc(k.nota)}</span>`
-                  : (k.nota ? `<p class="ind__nota">${esc(k.nota)}</p>` : ""));
+      (k.nota ? `<p class="ind__nota">${esc(k.nota)}</p>` : "");
     return d;
   }
 
   function textos() {
     const m = D.meta;
-    // titular: el último día con precio de bolsa publicado; debajo, cifras del último mes con transacciones
-    const pdx = D.precio.diario.x, pdv = D.precio.diario.bolsa;
-    let kp = pdv.length - 1; while (kp >= 0 && (pdv[kp] === null || pdv[kp] === undefined)) kp--;
-    const corto = (f) => new Date(f + "T12:00").toLocaleDateString("es-CO", { day: "numeric", month: "long" });
-    $("titular-principal").textContent = kp >= 0 ? `Bolsa a ${G.fmt(pdv[kp], 0)} $/kWh el ${corto(pdx[kp])}` : D.titulares.tablero;
-    const ult = (v) => { for (let i = (v || []).length - 1; i >= 0; i--) if (v[i] !== null && v[i] !== undefined) return i; return -1; };
-    const em = D.embalses, ie = ult(em.actual), pm = D.precio.mensual, ip = ult(pm.actual), dm = D.demanda, id = ult(dm.var);
+    // portada con un solo corte: el último mes con transacciones; el último día publicado va aparte y rotulado
+    const pm = D.precio.mensual, ip = pm.actual.length - 1, dm = D.demanda, id = dm.var.length - 1;
     const kEsc = (D.precio.kpis || []).find((x) => /escasez/i.test(x.rotulo));
-    const cifras = [
-      ip >= 0 && [`Precio de bolsa promedio, ${pm.x[ip]}`, G.fmt(pm.actual[ip], 0), "$/kWh"],
-      kEsc && [`Bolsa ÷ precio de escasez (PrecEsca), ${m.mes}`, kEsc.valor, "%"],
-      ie >= 0 && [`Volumen útil de los embalses, ${corto(em.x[ie])}`, G.fmt(em.actual[ie], 1), "%"],
-      id >= 0 && [`Demanda del SIN, ${dm.x[id]} frente al año anterior`, (dm.var[id] > 0 ? "+" : dm.var[id] < 0 ? "−" : "") + G.fmt(Math.abs(dm.var[id]), 1), "%"],
+    $("titular-principal").textContent = `Bolsa en ${G.fmt(pm.actual[ip], 0)} $/kWh en ${m.mes}` +
+      (kEsc ? `, ${kEsc.valor}% del precio de escasez de activación` : "");
+    const kpi = (re) => (D.kpis || []).find((x) => re.test(x.rotulo));
+    const kEmb = kpi(/^Embalses/), kFwd = kpi(/^Contratos con entrega futura/), kCob = kpi(/^Cobertura/);
+    const cifras = [       // el precio y su relación con la escasez ya están en el titular
+      kEmb && [`Volumen útil de los embalses al cierre de ${m.mes}`, kEmb.valor, "%"],
+      [`Demanda del SIN, ${m.mes} frente al año anterior`, (dm.var[id] > 0 ? "+" : dm.var[id] < 0 ? "−" : "") + G.fmt(Math.abs(dm.var[id]), 1), "%"],
+      kFwd && kFwd.valor !== "n.d." && [kFwd.rotulo, kFwd.valor, "$/kWh"],
+      kCob && [kCob.rotulo, kCob.valor, "%"],
     ].filter(Boolean);
-    $("portada-cifras").innerHTML = cifras.map(([t, v, u]) => `<div><dt>${esc_(t)}</dt><dd>${esc_(v)}<small>${esc_(u)}</small></dd></div>`).join("");
-    $("contexto").textContent = `Datos de XM: diarios hasta el ${m.corte_diario}; transacciones hasta el ${m.corte_tx}.`;
+    $("portada-cifras").innerHTML = cifras.map(([t, v, u]) => `<div><dt>${esc(t)}</dt><dd>${esc(v)}<small>${esc(u)}</small></dd></div>`).join("");
+    const u = D.ultimo_dia || {};
+    $("portada-ultimo").textContent = u.fecha
+      ? `Último día publicado por XM, ${u.fecha}: precio de bolsa ${G.fmt(u.precio, 1)} $/kWh` +
+        (u.embalse_fecha ? `; embalses ${G.fmt(u.embalse, 1)}% al ${u.embalse_fecha}` : "") +
+        (u.estatuto ? `; Estatuto de desabastecimiento (${u.estatuto_fecha}): ${u.estatuto}` : "") + "."
+      : "";
+    const fallas = m.fallas || [];
+    $("contexto").textContent = `Cifras del mes: ${m.mes}, último mes con transacciones publicadas por XM (hasta el ${m.corte_tx}). ` +
+      `Datos diarios hasta el ${m.corte_diario}.` + (fallas.length ? " Algunas consultas no respondieron en esta actualización; ver Metodología." : "");
     document.querySelectorAll("[data-titular]").forEach((h) => { if (h.id !== "hallazgo-agentes") h.textContent = D.titulares[h.dataset.titular] || ""; });
     $("pie-texto").textContent = `Fuente: XM, API Sinergox (servapibi.xm.com.co) y SIMEM (simem.co). Periodo disponible: ${m.periodo}. ` +
       `Actualizado automáticamente el ${m.generado}, hora de Colombia.`;
     $("cap-est-precio").textContent = `Precio de bolsa por mes: ${D.estacionalidad.anio} frente a los ${m.anios_historia} años anteriores ($/kWh)`;
     $("cap-est-embalse").textContent = `Volumen útil al cierre de cada mes: ${D.estacionalidad.anio} frente a los ${m.anios_historia} años anteriores (%)`;
-    const fw = D.contratos_mercado.forward || {};
-    if (fw.publicacion) $("cap-forward").textContent = `Contratos con entrega futura, publicación de SIMEM del ${fw.publicacion} ($/kWh)`;
-    const inc = m.incompletos || [];
-    $("incompletos").innerHTML = inc.length
-      ? "Meses que XM publicó con días faltantes y que por eso se muestran sin dato: " +
+    const inc = m.incompletos || [], sinAg = m.embalses_sin_agente || [];
+    $("incompletos").innerHTML = (inc.length
+      ? "Meses cerrados que llegaron con días faltantes en la respuesta de XM y que por eso se muestran sin dato: " +
         inc.map((x) => `${esc(x.metrica)}, ${esc(x.mes)} (${x.dias} de ${x.dias_mes} días)`).join("; ") + "."
-      : "En esta actualización XM publicó completos todos los meses cerrados que se muestran.";
+      : "En esta actualización llegaron completos todos los meses cerrados que se muestran.") +
+      (fallas.length
+        ? " Consultas que no respondieron tras los reintentos (el vacío es de la descarga, no de XM): " +
+          fallas.map((x) => `${esc(x.fuente)} ${esc(x.metrica)}, ${esc(x.desde)} a ${esc(x.hasta)}`).join("; ") + "."
+        : "") +
+      (sinAg.length ? ` Embalses sin agente asignado en la tabla del portal: ${sinAg.map(esc).join(", ")}.` : "");
     const k = $("kpis"); k.innerHTML = ""; D.kpis.forEach((x) => k.appendChild(indicador(x)));
     $("kpis-precio").innerHTML = D.precio.kpis.map((x) =>
       `<div><dt>${esc(x.rotulo)}</dt><dd>${esc(x.valor)}<small>${esc(x.unidad)}</small></dd><p>${esc(x.variacion)}</p></div>`).join("");
@@ -316,7 +323,7 @@
     const totDisp = R.x.map((_, k) => sumaTec(R.disp_tec, k));
     const filas = [
       fila("Precio de bolsa promedio", R.precio, 1, "$/kWh"), fila("Precio de bolsa máximo horario", R.max_h, 1, "$/kWh"),
-      fila("Precio de escasez", (R.escasez || {}).PrecEsca, 1, "$/kWh"),
+      fila("Precio de escasez de activación", (R.escasez || {}).PrecEscaAct, 1, "$/kWh"),
       fila("Demanda del SIN", R.demanda, 1, "GWh"), fila("Generación real", R.generacion, 1, "GWh"),
       fila("Aportes hídricos", R.aportes_pct, 0, "% de la media"), fila("Volumen útil de los embalses", R.embalse, 1, "% del volumen útil"),
       fila("Disponibilidad real total", totDisp, 0, "MW"),
@@ -424,7 +431,7 @@
       [`Generación térmica real el ${dia}`, G.fmt(real[u], 1), `GWh; ideal ${G.fmt(ideal[u], 1)}`],
       [`Promedio de ${n} días: térmicas con generación`, G.fmt(prom_(nGen), 0), `plantas; ${G.fmt(prom_(pctMerito), 1)}% en mérito`],
     ];
-    $("cifras-termicas").innerHTML = cif.map(([t, v, sm]) => `<div><dt>${esc_(t)}</dt><dd>${esc_(v)}<small>${esc_(sm)}</small></dd></div>`).join("");
+    $("cifras-termicas").innerHTML = cif.map(([t, v, sm]) => `<div><dt>${esc(t)}</dt><dd>${esc(v)}<small>${esc(sm)}</small></dd></div>`).join("");
     $("hallazgo-termicas").textContent = u < 0 ? "XM no publicó generación térmica por planta en la ventana." :
       `El ${dia} generaron ${G.fmt(nGen[u], 0)} plantas térmicas${sufF} (${G.fmt(nIdeal[u], 0)} en el despacho ideal); ${G.fmt(nFm[u], 0)} tuvieron generación fuera de mérito. ` +
       `La generación térmica real fue ${G.fmt(real[u], 1)} GWh y la ideal ${G.fmt(ideal[u], 1)} GWh.`;
@@ -445,7 +452,7 @@
   }
 
   // ---------------- SIMEM: SICEP, pronóstico del CND y banderas de pruebas
-  const cifrasHTML = (cif) => cif.map(([t, v, sm]) => `<div><dt>${esc_(t)}</dt><dd>${esc_(v)}<small>${esc_(sm || "")}</small></dd></div>`).join("");
+  const cifrasHTML = (cif) => cif.map(([t, v, sm]) => `<div><dt>${esc(t)}</dt><dd>${esc(v)}<small>${esc(sm || "")}</small></dd></div>`).join("");
   const promSimple = (v) => { const a = (v || []).filter(hay); return a.length ? a.reduce((p, q) => p + q, 0) / a.length : null; };
   const opciones = (sel, valores) => {
     if (sel.dataset.listo) return;
@@ -455,7 +462,7 @@
 
   function sicep() {
     const Sx = D.sicep, C = paleta();
-    const ids = ["g-sicep-curva", "g-sicep-horario", "g-sicep-anual", "t-sicep-com"];
+    const ids = ["g-sicep-curva", "g-sicep-horario", "t-sicep-com"];
     if (!Sx || !Sx.x) { ids.forEach((id) => G.vacio($(id), "Este dato aparecerá con la próxima actualización.")); return; }
     const n = Math.min(S.hsicep, Sx.x.length), c = (v) => (v || []).slice(0, n);
     const L = (nn, v, col, ex) => Object.assign({ n: nn, v, c: col, tipo: "linea" }, ex || {});
@@ -486,11 +493,6 @@
         L(`PPP ${h.mes}`, h.ppp, C.azul, { grosor: 2.2 }), L(`Percentil 5, ${h.mes}`, h.p5, C.celeste, { dash: "4 4" }),
         L(`Percentil 95, ${h.mes}`, h.p95, C.celeste, { dash: "4 4" }), L(`PPP promedio de ${h.meses} meses`, h.ppp12, C.navy, { dash: "8 4", grosor: 1.6 })] });
     } else G.vacio($("g-sicep-horario"), "SIMEM no publicó precios horarios en la última publicación.");
-    const a = Sx.anual;
-    if (a) G.dibujar($("g-sicep-anual"), { x: a.x, dec: 0, suf: "", dec2: 0, suf2: "", series: [
-      { n: "Contratos registrados", v: a.contratos, c: C.azul, tipo: "barra" }, { n: "Convocatorias adjudicadas", v: a.convocatorias, c: C.celeste, tipo: "barra" },
-      { n: "Agentes asignados (eje derecho)", v: a.agentes, c: C.navy, tipo: "linea", eje: 2, grosor: 2 }] });
-    else G.vacio($("g-sicep-anual"), "Este dato aparecerá con la próxima actualización.");
     const com = Sx.comercializadores || [];
     opciones($("fs-vinc"), com.map((x) => x.vinc));
     const vinc = $("fs-vinc").value, q = $("fs-com").value.trim().toLowerCase();
@@ -509,7 +511,7 @@
 
   function cnd() {
     const K = D.cnd, C = paleta();
-    if (!K || !K.horas) { ["g-cnd-horas", "g-cnd-dias", "g-cnd-areas"].forEach((id) => G.vacio($(id), "Este dato aparecerá con la próxima actualización.")); return; }
+    if (!K || !K.horas) { ["g-cnd-horas", "g-cnd-dias"].forEach((id) => G.vacio($(id), "Este dato aparecerá con la próxima actualización.")); return; }
     const L = (nn, v, col, ex) => Object.assign({ n: nn, v, c: col, tipo: "linea" }, ex || {});
     const fh = (t) => { const d = new Date(t.replace(" ", "T") + ":00"); return d.toLocaleDateString("es-CO", { weekday: "short", day: "numeric", month: "short" }) + ` ${t.slice(11)}h`; };
     const sp = K.pron_h.reduce((a, b) => a + (b || 0), 0) / 1000;
@@ -535,9 +537,6 @@
     G.dibujar($("g-cnd-dias"), { x: K.dias, fechas: true, cero: false, dec: 1, suf: " GWh", dec2: 2, suf2: "%", series: [
       L("Pronóstico del CND", K.pron_d, C.navy, { dash: "6 3", grosor: 1.6 }), L("Demanda real", K.real_d, C.azul, { grosor: 2 }),
       { n: "Desviación del pronóstico (eje derecho)", v: dv, c: C.rojo, tipo: "barra", eje: 2 }] });
-    const ar = Object.entries(K.areas || {}).sort((a, b) => b[1] - a[1]), tot = ar.reduce((a, [, v]) => a + v, 0);
-    $("cap-cnd-areas").textContent = `Pronóstico de la semana por área operativa (GWh; ${K.semana[0]} a ${K.semana[1]})`;
-    G.horizontal($("g-cnd-areas"), ar.map(([a, v]) => ({ nombre: a, valor: v, color: C.azul, texto: `${G.fmt(v, 1)} GWh (${G.fmt(v / tot * 100, 1)}%)` })), { csvValor: "Pronóstico (GWh)" });
   }
 
   function pruebas() {
@@ -581,18 +580,18 @@
 
     // portada: embalses y precio de bolsa en el mismo eje de tiempo
     const em = corteDiario(D.embalses, ["actual", "anterior"]);
-    const pd = corteDiario(D.precio.diario, ["bolsa", "max_h", "escasez"]);
+    const pd = corteDiario(D.precio.diario, ["bolsa", "max_h"]);
     const pDia = Object.fromEntries(D.precio.diario.x.map((f, i) => [f, D.precio.diario.bolsa[i]]));
     G.dibujar($("g-hidro-precio"), { x: em.x, fechas: true, dec: 1, suf: "%", sufEje1: "%", dec2: 0, suf2: " $/kWh", sufEje2: "", series: [
       A("Volumen útil de los embalses (%)", em.actual, C.celeste, { grosor: 2 }),
       L("Precio de bolsa ($/kWh, eje derecho)", em.x.map((f) => pDia[f] ?? null), C.navy, { eje: 2, grosor: 2 })] });
 
-    const esc = D.escasez || { nombres: { PrecEsca: "Precio de escasez" }, diario: { PrecEsca: D.precio.diario.escasez } };
-    const escD = corteDiario(Object.assign({ x: D.precio.diario.x }, esc.diario), Object.keys(esc.nombres));
+    const escasez = D.escasez || { nombres: {}, diario: {} };
+    const escD = corteDiario(Object.assign({ x: D.precio.diario.x }, escasez.diario), Object.keys(escasez.nombres));
     const cv = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
     G.dibujar($("g-precio-diario"), { x: pd.x, fechas: true, cero: false, dec: 1, suf: " $/kWh", series: [
       L("Precio de bolsa", pd.bolsa, C.azul, { grosor: 2.2 }), L("Máximo horario", pd.max_h, C.claro, { grosor: 1 }),
-      ...Object.entries(esc.nombres).map(([m, n]) => L(n, escD[m], cv(ESC_COLOR[m] || "--gris-suave"), { dash: ESC_DASH[m] || true, grosor: 1.5 }))] });
+      ...Object.entries(escasez.nombres).map(([m, n]) => L(n, escD[m], cv(ESC_COLOR[m] || "--gris-suave"), { dash: ESC_DASH[m] || true, grosor: 1.5 }))] });
     const pm = D.precio.mensual;
     G.dibujar($("g-precio-mensual"), { x: M(pm.x), dec: 1, suf: " $/kWh", series: [
       B("Este periodo", M(pm.actual), C.azul), B("Año anterior", M(pm.anterior), C.claro)] });
@@ -605,14 +604,11 @@
     const cm = D.contratos_mercado;
     G.dibujar($("g-contratos"), { x: M(cm.x), cero: false, dec: 1, suf: " $/kWh", series: [
       L("Bolsa", M(cm.bolsa), C.azul, { grosor: 2.4 }), L("Contratos regulados", M(cm.regulado), C.navy), L("Contratos no regulados", M(cm.no_regulado), C.celeste)] });
-    if (!cm.forward || !cm.forward.x || !cm.forward.x.length) G.vacio($("g-forward"), "Este dato aparecerá con la próxima actualización.");
-    else G.dibujar($("g-forward"), { x: cm.forward.x, cero: false, dec: 1, suf: " $/kWh", series: [
-      L("Precio promedio ponderado", cm.forward.ppp, C.azul, { grosor: 2.4 }), L("Percentil 5", cm.forward.p5, C.gris, { dash: true, grosor: 1.2 }),
-      L("Percentil 95", cm.forward.p95, C.gris, { dash: true, grosor: 1.2 })] });
 
     G.dibujar($("g-embalse"), { x: em.x, fechas: true, dec: 1, suf: "%", series: [
       A("Volumen útil", em.actual, C.azul, { grosor: 2 }), L("Un año antes", em.anterior, C.navy, { dash: true, grosor: 1.3 })] });
-    G.horizontal($("g-embalse-agentes"), D.embalses.agentes.map((a) => ({ nombre: a.agente, valor: a.pct, color: C.celeste })), { max: 100, dec: 1, suf: "%" });
+    G.horizontal($("g-embalse-agentes"), D.embalses.agentes.map((a) => ({ nombre: a.agente, valor: a.pct, color: C.celeste,
+      texto: `${G.fmt(a.pct, 1)}% de ${G.fmt(a.capacidad, 0)} GWh` })), { max: 100, dec: 1, suf: "%" });
     const ap = D.aportes;
     G.dibujar($("g-aportes"), { x: M(ap.x), dec: 0, suf: " GWh", dec2: 0, suf2: "%", series: [
       B("Aportes", M(ap.aportes), C.azul), B("Media histórica", M(ap.media), C.claro), L("% de la media (eje derecho)", M(ap.pct), C.navy, { eje: 2 })] });
@@ -625,7 +621,6 @@
       } else {
         G.dibujar($("g-demanda-real"), { x: M(dr.x), apiladas: true, dec: 0, suf: " GWh", series: [
           B("Mercado regulado", M(dr.regulada), C.azul), B("Mercado no regulado", M(dr.no_regulada), C.celeste),
-          ...(dr.otros ? [B("No desagregada por XM (total − regulada − no regulada)", M(dr.otros), C.gris)] : []),
           L("Total del año anterior", M(dr.anterior), C.navy, { dash: true, grosor: 1.5 })] });
       }
     } else G.vacio($("g-demanda-real"), "Este dato aparecerá con la próxima actualización.");
@@ -714,8 +709,13 @@
     } else G.vacio($("g-rest-tarifa"), "Este dato aparecerá con la próxima actualización.");
     const r = D.restricciones;
     const dd = ultimos(r.desv_dias || []).map((n, i) => `${M(r.x)[i]}: ${n}`).filter((t) => !t.endsWith(": 0"));
+    const saltos = (r.saltos || []).filter((x) => M(r.x).includes(x.mes));
     $("cap-cargos").textContent = "Restricciones aliviadas, desviaciones y AGC (miles de millones de COP)" +
       (r.desv_dias ? `. Días con desviaciones publicadas: ${dd.join(", ")}` : "");
+    $("saltos-cargos").textContent = saltos.length
+      ? "Cambios de más de 3 veces frente al mes anterior, por validar con XM: " +
+        saltos.map((x) => `${x.serie.toLowerCase()} en ${x.mes} (×${G.fmt(x.factor, 2)})`).join("; ") + "."
+      : "";
     G.dibujar($("g-cargos"), { x: M(r.x), apiladas: true, dec: 1, suf: " miles de millones de COP", series: [
       B("Restricciones aliviadas", M(r.rest), C.azul), B("Desviaciones", M(r.desv), C.celeste), B("AGC", M(r.agc), C.navy)] });
   }

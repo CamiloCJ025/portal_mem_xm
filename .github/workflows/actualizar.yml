@@ -6,7 +6,7 @@ on:
   workflow_dispatch:           # botón "Run workflow" para actualizar a mano
   push:
     branches: [main]
-    paths: ["docs/**", ".github/workflows/**"]
+    paths: ["docs/**", "scripts/**", "tests/**", "requirements.txt", ".github/workflows/**"]
 
 permissions:
   contents: write
@@ -25,19 +25,19 @@ jobs:
       - uses: actions/checkout@v5
 
       - uses: actions/setup-python@v6
-        if: github.event_name != 'push'
         with:
           python-version: "3.12"
           cache: pip
 
-      - name: Descargar datos de XM (Sinergox y SIMEM)
-        if: github.event_name != 'push'
+      - name: Pruebas
         run: |
-          pip install -r requirements.txt
-          python scripts/actualizar_datos.py
+          pip install -r requirements.txt pytest
+          python -m pytest tests -q
+
+      - name: Descargar datos de XM (Sinergox y SIMEM)
+        run: python scripts/actualizar_datos.py     # falla si falta una serie clave: queda publicado el JSON anterior
 
       - name: Guardar los datos en el repositorio
-        if: github.event_name != 'push'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

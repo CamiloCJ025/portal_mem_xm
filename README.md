@@ -11,7 +11,7 @@ contratos, demanda, embalses, aportes, generación, transacciones y costos del s
 GitHub Actions (todos los días, 06:17 hora de Colombia)
   └─ scripts/actualizar_datos.py ── API XM Sinergox (servapibi.xm.com.co) + SIMEM (simem.co)
        └─ docs/data/mem.json ── se guarda en el repositorio
-            └─ GitHub Pages publica docs/ (HTML, CSS y gráficos SVG propios, sin dependencias)
+            └─ GitHub Pages publica docs/ (HTML, CSS y gráficos SVG propios; la fuente Urbanist se carga de Google Fonts)
 ```
 
 Todo es gratuito: las API de XM no piden credenciales y GitHub Pages y GitHub Actions no tienen costo en
@@ -24,7 +24,8 @@ repositorios públicos. No depende de ningún equipo ni servidor propio.
 | `scripts/xm_api.py` | Clientes de Sinergox (POST por tramos mensuales, mismo protocolo que pydataxm) y SIMEM |
 | `scripts/actualizar_datos.py` | Descarga, calcula los indicadores y escribe `docs/data/mem.json` |
 | `docs/index.html`, `docs/assets/` | Portal: estructura, estilos, gráficos y carga de datos |
-| `.github/workflows/actualizar.yml` | Tarea programada: actualiza los datos y publica el sitio |
+| `tests/` | Pruebas de los cálculos con datos sintéticos (sin conexión a XM): `python -m pytest tests` |
+| `.github/workflows/actualizar.yml` | Tarea programada: corre las pruebas, actualiza los datos y publica el sitio. Si falta una serie clave, no publica y queda el JSON anterior |
 
 ## Actualizar a mano
 
@@ -39,7 +40,7 @@ python -m http.server -d docs 8000                # ver el portal en http://loca
 
 ## Indicadores
 
-Mismas definiciones del informe mensual del MEM: precio de bolsa como promedio de los precios horarios; embalses al
-último día publicado, con la condición del Estatuto de Riesgo de Desabastecimiento (SIMEM ebc2d1); cobertura de la
+Mismas definiciones del informe mensual del MEM: precio de bolsa como promedio de los precios horarios, comparado con
+el precio de escasez de activación; embalses al cierre del mes del informe (y aparte, al último día publicado), con la condición del Estatuto de Riesgo de Desabastecimiento (SIMEM ebc2d1); cobertura de la
 demanda = 100% − compras en bolsa de comercializadores / demanda comercial; HHI y participación de los 3 mayores por
 grupo empresarial. Fuente: XM.
