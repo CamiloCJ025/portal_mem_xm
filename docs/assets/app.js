@@ -716,7 +716,7 @@
       ? "Cambios de más de 3 veces frente al mes anterior, por validar con XM: " +
         saltos.map((x) => `${x.serie.toLowerCase()} en ${x.mes} (×${G.fmt(x.factor, 2)})`).join("; ") + "."
       : "";
-    G.dibujar($("g-cargos"), { x: M(r.x), apiladas: true, dec: 1, suf: " miles de millones de COP", series: [
+    G.dibujar($("g-cargos"), { x: M(r.x), dec: 1, suf: " miles de millones de COP", series: [
       B("Restricciones aliviadas", M(r.rest), C.azul), B("Desviaciones", M(r.desv), C.celeste), B("AGC", M(r.agc), C.navy)] });
   }
 
