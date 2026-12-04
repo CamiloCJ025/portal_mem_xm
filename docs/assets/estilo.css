@@ -158,12 +158,14 @@ button, select, input { font: inherit; color: inherit; }
 .barras-h { display: grid; gap: .45rem; }
 .barras-h .fila { display: grid; grid-template-columns: 9.5rem 1fr 7.5rem; align-items: center; gap: .75rem; font-size: .875rem; }
 .barras-h--ancho .fila { grid-template-columns: 14rem 1fr 8rem; }
+.barras-h--puente .fila { grid-template-columns: 22rem 1fr 5rem; }
 @media (max-width: 520px) { .barras-h .fila, .barras-h--ancho .fila { grid-template-columns: 7.5rem 1fr 6.5rem; font-size: .8125rem; } }
 .barras-h .nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .barras-h .nombre small { color: var(--gris); margin-left: .3rem; }
 .barras-h .pista { background: var(--fondo-suave); height: .6rem; border-radius: 2px; }
 .barras-h .barra { height: 100%; background: var(--azul); border-radius: 2px; }
 .barras-h .valor { text-align: right; white-space: nowrap; color: var(--gris); }
+.barras-h .fila--total .nombre, .barras-h .fila--total .valor { font-weight: 600; color: var(--tinta); }
 
 .aviso-tooltip { position: fixed; z-index: 20; pointer-events: none; background: var(--tinta); color: var(--fondo); padding: .5rem .7rem; font-size: .8rem; line-height: 1.5; max-width: 18rem; border-radius: 4px; }
 .aviso-tooltip b { font-weight: 600; }

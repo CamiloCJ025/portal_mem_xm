@@ -248,6 +248,37 @@
     });
   }
 
+  /* Cascada horizontal: pasos = [{nombre, valor, total, color, texto}]. Un paso total va de 0 a su valor; los demás
+     flotan desde el acumulado anterior. Mismo marcado que horizontal(), así comparte estilos y la descarga en CSV. */
+  function cascada(cont, pasos, o = {}) {
+    cont._items = pasos; cont._csvValor = o.csvValor;
+    cont._o = null; cont._tabla = null;
+    cont.innerHTML = "";
+    if (!pasos || !pasos.length) return vacio(cont, o.vacio);
+    let acum = 0;
+    const tramos = pasos.map((d) => {
+      const a = d.total ? 0 : acum, b = d.total ? d.valor : acum + d.valor;
+      acum = b;
+      return [Math.min(a, b), Math.max(a, b)];
+    });
+    const lo = Math.min(0, ...tramos.map((t) => t[0])), hi = Math.max(...tramos.map((t) => t[1])) || 1;
+    const pct = (v) => ((v - lo) / (hi - lo)) * 100;
+    pasos.forEach((d, i) => {
+      const fila = document.createElement("div");
+      fila.className = "fila" + (d.total ? " fila--total" : "");
+      const nombre = document.createElement("span");
+      nombre.className = "nombre"; nombre.title = d.nombre; nombre.textContent = d.nombre;
+      const pista = document.createElement("div");
+      pista.className = "pista";
+      const [a, b] = tramos[i];
+      pista.innerHTML = `<div class="barra" style="margin-left:${pct(a)}%;width:${Math.max(0.4, pct(b) - pct(a))}%;background:${d.color}"></div>`;
+      const valor = document.createElement("span");
+      valor.className = "valor"; valor.textContent = d.texto || fmt(d.valor, o.dec ?? 1, o.suf || "");
+      fila.append(nombre, pista, valor);
+      cont.appendChild(fila);
+    });
+  }
+
   /* Tabla ordenable: cols = [{k, t, dec, num, decFila}], filas = [{...}]. Clic en el encabezado para ordenar;
      o.alElegir(fila) se llama al hacer clic en una fila. */
   function tabla(cont, cols, filas, o = {}) {
@@ -324,5 +355,5 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
 
-  window.G = { dibujar, horizontal, tabla, csv, fmt, vacio };
+  window.G = { dibujar, horizontal, cascada, tabla, csv, fmt, vacio };
 })();

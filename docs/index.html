@@ -523,6 +523,19 @@
           <p class="ayuda" id="saltos-cargos"></p>
           <p class="fuente">Fuente: XM Sinergox: RestAliv (a cargo de los comercializadores), DesvMoneda (desviaciones de las centrales frente al programa de generación) y RespComerAGC (responsabilidad comercial de los generadores por el servicio de AGC). Las tres no se suman: las restricciones las paga la demanda, mientras que las desviaciones y el AGC los liquidan los generadores. XM no publica DesvMoneda todos los días; el valor del mes suma los días publicados.</p>
         </figure>
+      <div class="bloque" id="puente">
+        <h3>De las restricciones sin alivios a las aliviadas</h3>
+        <p class="proposito">Para ver qué conceptos explican lo que termina pagando la demanda por restricciones en un mes: cuánto suman los cargos adicionados y cuánto restan los alivios.</p>
+        <p class="hallazgo hallazgo--menor" id="hallazgo-puente"></p>
+        <form class="filtros" onsubmit="return false">
+          <label>Mes<select id="f-puente-mes"></select></label>
+        </form>
+        <figure class="grafico">
+          <div class="grafico__cabeza"><figcaption id="cap-puente">Puente de las restricciones del mes (miles de millones de COP)</figcaption><button type="button" class="enlace" data-csv="g-puente">Descargar CSV</button></div>
+          <div id="g-puente" class="barras-h barras-h--puente"></div>
+          <p class="fuente">Fuente: XM Sinergox: RestSinAliv y RestAliv del sistema. SIMEM 35d7ef: conceptos adicionados a través de restricciones, última versión de cada día, con el signo con que SIMEM los publica. Lo que esos conceptos no explican se muestra como diferencia, sin repartir. Solo meses con todos los días publicados en SIMEM.</p>
+        </figure>
+      </div>
     </div>
   </section>
 

@@ -712,12 +712,45 @@
     const saltos = (r.saltos || []).filter((x) => M(r.x).includes(x.mes));
     $("cap-cargos").textContent = "Restricciones aliviadas, desviaciones y AGC (miles de millones de COP)" +
       (r.desv_dias ? `. Días con desviaciones publicadas: ${dd.join(", ")}` : "");
+    puente();
     $("saltos-cargos").textContent = saltos.length
       ? "Cambios de más de 3 veces frente al mes anterior, por validar con XM: " +
         saltos.map((x) => `${x.serie.toLowerCase()} en ${x.mes} (×${G.fmt(x.factor, 2)})`).join("; ") + "."
       : "";
     G.dibujar($("g-cargos"), { x: M(r.x), dec: 1, suf: " miles de millones de COP", series: [
       B("Restricciones aliviadas", M(r.rest), C.azul), B("Desviaciones", M(r.desv), C.celeste), B("AGC", M(r.agc), C.navy)] });
+  }
+
+  // ---------------- puente de las restricciones sin alivios a las aliviadas (SIMEM 35d7ef)
+  function puente() {
+    const P = (D.restricciones || {}).puente, C = paleta(), sel = $("f-puente-mes");
+    const meses = P && P.x ? P.x.map((m, i) => [m, i]).filter(([, i]) => hay(P.residuo[i])) : [];
+    if (!meses.length) {
+      G.vacio($("g-puente"), "SIMEM aún no publica los conceptos de restricciones de estos meses.");
+      $("hallazgo-puente").textContent = ""; sel.innerHTML = ""; return;
+    }
+    if (!sel.dataset.listo) {
+      sel.innerHTML = [...meses].reverse().map(([m]) => `<option value="${m}">${m}</option>`).join("");
+      sel.dataset.listo = "1";
+    }
+    const i = P.x.indexOf(sel.value), mes = sel.value;
+    const con = Object.values(P.conceptos || {}).map((c) => ({ n: c.n, v: c.v[i] })).filter((c) => hay(c.v) && Math.abs(c.v) >= 0.05)
+      .sort((a, b) => Math.abs(b.v) - Math.abs(a.v));
+    const top = con.slice(0, 8), resto = con.slice(8), mas = (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + G.fmt(Math.abs(v), 1);
+    if (resto.length) top.push({ n: `Otros ${resto.length} conceptos`, v: resto.reduce((a, c) => a + c.v, 0) });
+    const res = P.residuo[i];
+    const pasos = [
+      { nombre: "Restricciones sin alivios (RestSinAliv)", valor: P.sin_alivios[i], total: true, color: C.navy, texto: G.fmt(P.sin_alivios[i], 1) },
+      ...top.map((c) => ({ nombre: c.n, valor: c.v, color: c.v > 0 ? C.rojo : C.verde, texto: mas(c.v) })),
+      ...(Math.abs(res) >= 0.05 ? [{ nombre: "Diferencia no explicada por los conceptos de SIMEM", valor: res, color: C.gris, texto: mas(res) }] : []),
+      { nombre: "Restricciones aliviadas (RestAliv)", valor: P.aliviadas[i], total: true, color: C.azul, texto: G.fmt(P.aliviadas[i], 1) },
+    ];
+    $("cap-puente").textContent = `Puente de las restricciones de ${mes}: en rojo lo que suma, en verde lo que resta (miles de millones de COP)`;
+    G.cascada($("g-puente"), pasos, { csvValor: "Miles de millones de COP" });
+    const suma = con.filter((c) => c.v > 0).reduce((a, c) => a + c.v, 0), resta = con.filter((c) => c.v < 0).reduce((a, c) => a + c.v, 0);
+    $("hallazgo-puente").textContent = `En ${mes}, las restricciones sin alivios fueron ${G.fmt(P.sin_alivios[i], 1)} mil millones de COP; ` +
+      `los conceptos de SIMEM sumaron ${G.fmt(suma, 1)} y restaron ${G.fmt(Math.abs(resta), 1)}, y las aliviadas quedaron en ${G.fmt(P.aliviadas[i], 1)}.` +
+      (Math.abs(res) >= 0.05 ? ` Quedan ${mas(res)} mil millones que esos conceptos no explican.` : "");
   }
 
   // ---------------- controles
@@ -750,6 +783,7 @@
     ["fr-tec", "fr-buscar"].forEach((id) => $(id).addEventListener("input", () => D && reciente()));
     ["ft-comb", "ft-buscar"].forEach((id) => $(id).addEventListener("input", () => D && termicas()));
     ["fs-vinc", "fs-com"].forEach((id) => $(id).addEventListener("input", () => D && sicep()));
+    $("f-puente-mes").addEventListener("change", () => D && puente());
     ["fp-tec", "fp-buscar"].forEach((id) => $(id).addEventListener("input", () => D && pruebas()));
     document.querySelectorAll("[data-hsicep]").forEach((b) => b.addEventListener("click", () => {
       S.hsicep = +b.dataset.hsicep; guardar("mem-hsicep", S.hsicep); marcarPeriodo(); if (D) sicep();

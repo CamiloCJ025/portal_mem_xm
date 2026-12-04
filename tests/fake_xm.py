@@ -143,6 +143,11 @@ class FakeSIMEM:
         if ds == "a016ba":
             h = pd.date_range(pd.Timestamp(ini), pd.Timestamp(fin) + pd.Timedelta(hours=23), freq="h")
             return pd.DataFrame({"FechaPublicacion": pub, "FechaHora": h.astype(str), "PronDem": 1050.0 * 1000, "CodigoAreaOperativa": "Are0002"})
+        if ds == "35d7ef":                # conceptos adicionados a restricciones: un cargo y un alivio por día, con dos versiones
+            d = pd.date_range(max(pd.Timestamp(ini), pd.Timestamp("2026-05-01")), pd.Timestamp(fin), freq="D")
+            filas = [{"Fecha": str(x.date()), "CodigoVariable": c, "Valor": v * k, "Version": ver}
+                     for x in d for c, v in (("DIRGT", 1e8), ("RENAL", -4e7)) for ver, k in ((1, 0.5), (2, 1.0))]
+            return pd.DataFrame(filas)
         if ds in ("D387AB", "51fea2"):
             h = pd.date_range(pd.Timestamp(ini), pd.Timestamp(fin), freq="D")
             return pd.DataFrame({"FechaHora": h.astype(str), "CodigoPlanta": "TGEC", "Version": 1,
