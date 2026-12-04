@@ -59,7 +59,7 @@ def test_escasez_solo_activacion_y_ponderado(base):
 
 def test_curva_futura_en_titular_con_primeros_12_meses_publicados(base):
     d, _, _ = base
-    t = d["titulares"]["futuro"]                     # la curva futura va en la banda «Hacia adelante»
+    t = d["titulares"]["futuro"]                     # la curva futura va en la banda «Proyecciones»
     assert "dic-26 a nov-27" in t and "promedia" in t
 
 
@@ -256,3 +256,29 @@ def test_titulares_sin_nd_cuando_falta_el_precio_de_contratos():
     for k, t in d["titulares"].items():
         assert "n.d." not in t, (k, t)
     assert "aún no publica completo" in d["titulares"]["contratos_mercado"]
+
+
+def test_titulares_nunca_muestran_nd_aunque_se_fuerce_un_mes_incompleto():
+    fake_xm.HUECOS["RestAliv"] = [date(2026, 10, 6)]
+    fake_xm.HUECOS["CompBolsaNacMoneda"] = [date(2026, 10, 6)]
+    d = A.construir(fake_xm.FakeXM(), fake_xm.FakeSIMEM(), date(2026, 10, 31))      # fecha fijada a mano: no retrocede
+    for k, t in d["titulares"].items():
+        assert "n.d." not in t, (k, t)
+    assert d["titulares"]["restricciones"].startswith("XM aún no publica completas las restricciones aliviadas de oct-26")
+
+
+def test_puente_suma_todos_los_registros_horarios_y_por_agente_con_la_ultima_version():
+    pd = fake_xm.pd
+    filas = []
+    for h in range(24):
+        for ag in ("EPMC", "ABCC"):
+            for ver, v in ((1, 1.0), (2, 2.0)):              # la versión 2 corrige a la 1
+                filas.append({"Version": ver, "Valor": v * 1e6, "CodigoVariable": "DIRGT", "CodigoAgente": ag, "Hora": h})
+    base = pd.DataFrame(filas)
+    df = pd.concat([base.assign(Fecha=f"2026-10-{dd:02d}") for dd in range(1, 32)], ignore_index=True)
+    idx = list(pd.period_range("2026-10", "2026-10", freq="M"))
+    sin = pd.Series({idx[0]: 1.0}); ali = pd.Series({idx[0]: 4.0})
+    pu = A.puente_restricciones(df, idx, sin, ali, str)
+    total = 2e6 * 24 * 2 * 31 / 1e9                                   # 24 horas × 2 agentes × 31 días, última versión
+    assert pu["conceptos"]["DIRGT"]["v"][0] == pytest.approx(total, abs=0.01)
+    assert pu["residuo"][0] == pytest.approx(4.0 - 1.0 - total, abs=0.01)

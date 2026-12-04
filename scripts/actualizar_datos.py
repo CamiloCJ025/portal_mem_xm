@@ -210,8 +210,9 @@ def puente_restricciones(df: pd.DataFrame, idx12: list, sin_alivios, aliviadas, 
     if df.empty or not (cf and cc and cv):
         return {}
     d = df.assign(F=pd.to_datetime(df[cf]).dt.normalize(), C=df[cc].astype(str).str.upper(), V=pd.to_numeric(df[cv], errors="coerce"))
-    if cver:
-        d = d.sort_values(cver).drop_duplicates(["F", "C"], keep="last")          # última versión de cada día y concepto
+    if cver:   # última versión de cada registro: todas las columnas que lo identifican (fecha, hora, agente, concepto…), no solo día y concepto
+        clave = [c for c in df.columns if c not in (cv, cver) and not c.lower().startswith("fechapublicacion")]
+        d = d.sort_values(cver).drop_duplicates(clave, keep="last")
     d = d.assign(mes=d["F"].dt.to_period("M"))
     ok = {m for m, n in d.groupby("mes")["F"].nunique().items() if n == m.days_in_month}
     tab = d[d["mes"].isin(ok)].groupby(["C", "mes"])["V"].sum().unstack().reindex(columns=idx12) * MILMILL
@@ -841,6 +842,19 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
         "disponibilidad": (f"Disponibilidad real promedio de {fnum(disp_tot_mes)} MW en {mtxt}, sumada sobre las {n_rep} plantas con DispoReal ese mes"
                            + (f"; la capacidad efectiva neta de esas plantas al {cap_fecha} es {fnum(cap_rep)} MW" if cap_fecha else "")),
     })
+
+    # un titular nunca muestra «n.d.»: si le falta una cifra del mes, dice qué falta publicar
+    FALTA = {"restricciones": "las restricciones aliviadas", "rest_tarifa": "las restricciones aliviadas",
+             "bolsa": "el valor de las compras en bolsa", "contratos": "las compras en bolsa de los comercializadores",
+             "contratos_mercado": "el precio promedio de contratos", "seguridad": "la generación de seguridad",
+             "demanda_real": "la demanda real", "demanda": "la demanda del SIN", "aportes": "los aportes hídricos",
+             "escasez": "los precios de escasez", "precio": "el precio de bolsa", "tecnologia": "la generación por tecnología",
+             "disponibilidad": "la disponibilidad real", "embalses": "el volumen de los embalses", "upme": "la proyección de la UPME"}
+    concuerda = {"el": "completo", "la": "completa", "los": "completos", "las": "completas"}
+    for k, t in list(tit.items()):
+        if "n.d." in t:
+            que = FALTA.get(k, "el dato")
+            tit[k] = f"XM aún no publica {concuerda[que.split(' ')[0]]} {que} de {mtxt}"
 
     kpis = [
         {"horizonte": "mes", "rotulo": f"Precio de bolsa {mtxt}", "valor": fnum(p_mes), "unidad": "$/kWh",

@@ -26,7 +26,7 @@
     <nav class="regla" aria-label="Horizontes de tiempo">
       <a href="#diario"><span>Operación diaria</span><small id="regla-diario"></small></a>
       <a href="#mes"><span>Mes cerrado</span><small id="regla-mes"></small></a>
-      <a href="#futuro"><span>Hacia adelante</span><small id="regla-futuro"></small></a>
+      <a href="#futuro"><span>Proyecciones</span><small id="regla-futuro"></small></a>
     </nav>
     <button type="button" class="tema" id="tema" aria-pressed="false">Modo oscuro</button>
   </div>
@@ -500,7 +500,7 @@
       <figure class="grafico">
           <div class="grafico__cabeza"><figcaption id="cap-rest-diario">Precio de bolsa nacional ponderado y costo unitario de restricciones, diario ($/kWh)</figcaption><button type="button" class="enlace" data-csv="g-rest-diario">Descargar CSV</button></div>
           <div id="g-rest-diario" class="lienzo"></div>
-          <p class="fuente">Fuente: XM Sinergox: PPPrecBolsNaci (precio de bolsa nacional ponderado, diario), RestAliv y DemaCome por día. Costo unitario de restricciones = RestAliv del día ÷ demanda comercial del día. No es la componente tarifaria de cada comercializador.</p>
+          <p class="fuente">Fuente: XM Sinergox: PPPrecBolsNaci (precio de bolsa nacional ponderado, diario), RestAliv (Restricciones Aliviadas, COP, suma de las 24 horas del día) y DemaCome (demanda comercial, kWh, suma del día). Costo unitario de restricciones = RestAliv del día ÷ DemaCome del día. RestAliv y DemaCome se publican con el rezago de las transacciones; un día sin RestAliv queda vacío. No es la componente tarifaria de cada comercializador.</p>
         </figure>
       <figure class="grafico">
           <div class="grafico__cabeza"><figcaption>Precio de bolsa frente a restricciones por kWh de demanda comercial, mensual ($/kWh)</figcaption><button type="button" class="enlace" data-csv="g-rest-tarifa">Descargar CSV</button></div>
@@ -535,7 +535,7 @@
     <div class="banda__cabeza">
       <div class="marco banda__fila">
         <div class="banda__texto">
-          <h2 id="t-futuro" class="banda__titulo">Hacia adelante</h2>
+          <h2 id="t-futuro" class="banda__titulo">Proyecciones</h2>
           <p class="banda__fecha" id="fecha-futuro"></p>
           <p class="banda__alcance" id="alcance-futuro"></p>
         </div>
@@ -590,7 +590,7 @@
       <h2 class="metodologia__titulo">Metodología</h2>
       <dl class="metodo">
         <dt>Fuente</dt><dd>API pública de XM: Sinergox (servapibi.xm.com.co) y SIMEM (simem.co), sin credenciales. Los datos se descargan cada día de forma automática y debajo de cada gráfico se indica la métrica usada.</dd>
-        <dt>Bandas de tiempo</dt><dd>XM publica con rezagos distintos, así que la página se ordena en tres bandas, cada una con su fecha de corte y su propio control. Operación diaria: hasta el último día publicado, con una sola ventana de 15, 30 o 45 días para todos sus gráficos (salvo las pruebas, con ventana fija, y el pronóstico del CND, que va por semana publicada). Mes cerrado: el último mes con transacciones publicadas y los 3, 6 o 12 meses anteriores, comparados con los mismos meses del año anterior; sus gráficos diarios terminan el último día de ese mes y la estacionalidad llega hasta ese mes. Hacia adelante: la última publicación de SIMEM de contratos con entrega futura y la proyección de la UPME, con un horizonte de 12, 24 o 60 meses.</dd>
+        <dt>Bandas de tiempo</dt><dd>XM publica con rezagos distintos, así que la página se ordena en tres bandas, cada una con su fecha de corte y su propio control. Operación diaria: hasta el último día publicado, con una sola ventana de 15, 30 o 45 días para todos sus gráficos (salvo las pruebas, con ventana fija, y el pronóstico del CND, que va por semana publicada). Mes cerrado: el último mes con transacciones publicadas y los 3, 6 o 12 meses anteriores, comparados con los mismos meses del año anterior; sus gráficos diarios terminan el último día de ese mes y la estacionalidad llega hasta ese mes. Proyecciones: la última publicación de SIMEM de contratos con entrega futura y la proyección de la UPME, con un horizonte de 12, 24 o 60 meses.</dd>
         <dt>Precio de bolsa</dt><dd>Promedio aritmético de los precios horarios (PrecBolsNaci). Precios de escasez: se muestran el de activación (PrecEscaAct), el valor de bolsa a partir del cual se hacen exigibles las obligaciones de energía firme y que la CREG define como el mayor entre el precio de escasez de la Resolución 071 de 2006 y el precio marginal de escasez, y el ponderado (PrecEscaPon). "Bolsa ÷ precio de escasez de activación" usa PrecEscaAct. XM publica también PrecEsca, PrecEscaMarg, PrecEscaSup y PrecEscaInf; no se grafican porque no son el umbral de activación (PrecEscaMarg y PrecEscaSup coinciden con PrecEscaAct en los datos publicados).</dd>
         <dt>Contratos</dt><dd>PrecPromContRegu y PrecPromContNoRegu: XM los publica por hora como valor de las ventas en contratos ÷ energía vendida; el valor mensual de este portal es el promedio simple de esos valores horarios, sin ponderar por energía. Contratos con entrega futura: precio promedio ponderado (PPP) de los contratos mensuales entre agentes de la última publicación de SIMEM (conjunto 178428); el indicador del tablero es el promedio simple de los 12 primeros meses de entrega publicados.</dd>
         <dt>Hidrología</dt><dd>Volumen útil del SIN (PorcVoluUtilDiar) y aportes hídricos (AporEner) frente a la media histórica que publica XM (AporEnerMediHist). Estacionalidad: cada mes del año en curso frente al promedio, mínimo y máximo del mismo mes en los cinco años anteriores, solo con meses completos. Estatuto: resultado de la evaluación del Estatuto para Situaciones de Riesgo de Desabastecimiento que publica SIMEM (conjunto ebc2d1), tal como se publica.</dd>

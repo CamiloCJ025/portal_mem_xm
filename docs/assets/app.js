@@ -76,8 +76,8 @@
     $("fecha-mes").textContent = mesLargo(m.corte_tx_iso);
     $("alcance-mes").textContent = `Últimos ${S.periodo} meses, de ${mesCortoLargo(xm[0])} a ${mesCortoLargo(xm[xm.length - 1])}, ` +
       `frente a los mismos meses del año anterior. Los gráficos diarios de esta banda terminan el ${m.corte_tx}.`;
-    const f = m.futuro || {};
-    $("fecha-futuro").textContent = f.desde ? `Desde ${mesCortoLargo(f.desde)}` : "Sin publicación reciente";
+    const f = m.futuro || (D.sicep && D.sicep.x ? { desde: D.sicep.x[0], publicacion: D.sicep.publicacion } : {});
+    $("fecha-futuro").textContent = f.desde ? `Desde ${mesCortoLargo(f.desde)}` : "Sin publicación de SIMEM";
     $("alcance-futuro").textContent = f.publicacion ? `Publicación de SIMEM del ${f.publicacion}; horizonte de ${S.hsicep} meses de entrega.` : "";
     const [, mmD, ddD] = (m.corte_diario_iso || "--").split("-");
     $("regla-diario").textContent = mmD ? `al ${+ddD} ${Object.keys(MES_C)[+mmD - 1]}` : "";
@@ -94,6 +94,7 @@
       (kEsc ? `, ${kEsc.valor}% del precio de escasez de activación` : "");
     const kpi = (re) => (D.kpis || []).find((x) => re.test(x.rotulo));
     const kFwd = kpi(/^Contratos con entrega futura/), kCob = kpi(/^Cobertura/), u = D.ultimo_dia || {};
+    const fut = m.futuro || (D.sicep && D.sicep.x ? { desde: D.sicep.x[0], publicacion: D.sicep.publicacion } : {});
     const signo = (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + G.fmt(Math.abs(v), 1);
     const col = (href, titulo, fecha, filas) => `<section class="resumen__col"><a class="resumen__cabeza" href="${href}">` +
       `<span>${esc(titulo)}</span><small>${esc(fecha)}</small></a><dl>` +
@@ -107,7 +108,7 @@
         ["Precio de bolsa promedio", G.fmt(pm.actual[ip], 1), "$/kWh"],
         hay(dm.var[id]) && ["Demanda del SIN frente al año anterior", signo(dm.var[id]), "%"],
         kCob && ["Cobertura de la demanda comercial", kCob.valor, "%"]]),
-      col("#futuro", "Hacia adelante", m.futuro && m.futuro.desde ? `Entregas desde ${m.futuro.desde}` : "Sin publicación de SIMEM", [
+      col("#futuro", "Proyecciones", fut.desde ? `Entregas desde ${fut.desde}` : "Sin publicación de SIMEM", [
         kFwd && kFwd.valor !== "n.d." && ["Contratos entre agentes, 12 meses", kFwd.valor, "$/kWh"],
         kFwd && kFwd.valor !== "n.d." && ["Frente a la bolsa del mes cerrado", kFwd.variacion.split(" ")[0], ""]]),
     ].join("");
@@ -734,7 +735,9 @@
     const rd = D.rest_diario;
     if (rd) {
       const c2 = corteDiario(rd, ["ppp", "costo_unitario"], finMes());
-      $("cap-rest-diario").textContent = "Precio de bolsa nacional ponderado y costo unitario de restricciones, diario ($/kWh)";
+      const sinRest = c2.x.filter((f, i) => !hay(c2.costo_unitario[i]) && hay(c2.ppp[i]));
+      $("cap-rest-diario").textContent = "Precio de bolsa nacional ponderado y costo unitario de restricciones, diario ($/kWh)" +
+        (sinRest.length ? `. Días sin RestAliv publicado por XM: ${sinRest.slice(-6).map((f) => diaLargo(f).replace(/ de \d{4}$/, "")).join(", ")}` : "");
       G.dibujar($("g-rest-diario"), { x: c2.x, fechas: true, dec: 1, suf: " $/kWh", dec2: 1, suf2: " $/kWh", series: [
         L("Precio de bolsa nacional ponderado (PPP)", c2.ppp, C.navy, { grosor: 1.8 }),
         L("Costo unitario de restricciones (eje derecho)", c2.costo_unitario, C.rojo, { eje: 2, grosor: 1.8 })] });
@@ -789,7 +792,9 @@
     const suma = con.filter((c) => c.v > 0).reduce((a, c) => a + c.v, 0), resta = con.filter((c) => c.v < 0).reduce((a, c) => a + c.v, 0);
     $("hallazgo-puente").textContent = `En ${mes}, las restricciones sin alivios fueron ${G.fmt(P.sin_alivios[i], 1)} mil millones de COP; ` +
       `los conceptos de SIMEM sumaron ${G.fmt(suma, 1)} y restaron ${G.fmt(Math.abs(resta), 1)}, y las aliviadas quedaron en ${G.fmt(P.aliviadas[i], 1)}.` +
-      (Math.abs(res) >= 0.05 ? ` Quedan ${mas(res)} mil millones que esos conceptos no explican.` : "");
+      (Math.abs(res) >= 0.05 ? ` Quedan ${mas(res)} mil millones que esos conceptos no explican.` : "") +
+      (Math.abs(res) > 0.5 * Math.abs(P.aliviadas[i] - P.sin_alivios[i]) && Math.abs(P.aliviadas[i] - P.sin_alivios[i]) >= 0.5
+        ? " Los conceptos de SIMEM explican menos de la mitad de la diferencia entre ambas métricas: tómelo como referencia mientras se valida la fuente." : "");
   }
 
   // ---------------- controles
