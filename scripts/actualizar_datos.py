@@ -31,9 +31,9 @@ log = logging.getLogger("portal")
 RAIZ = Path(__file__).resolve().parents[1]
 SALIDA = RAIZ / "docs" / "data"
 GWH = 1e-6          # kWh -> GWh
-DIAS_RECIENTES = 45  # ventana de la sección de datos diarios recientes
+DIAS_RECIENTES = 45  # ventana única de la banda de operación diaria (últimos días, térmicas y pruebas)
 DIAS_CND = 98       # 14 semanas de pronóstico del CND frente a la demanda real
-DIAS_TERMICAS = 92   # ventana del seguimiento diario a la generación térmica (como el informe de XM)
+DIAS_TERMICAS = DIAS_RECIENTES
 MILMILL = 1e-9      # COP -> miles de millones
 
 # ---------------------------------------------------------------------- configuración
@@ -224,6 +224,23 @@ def puente_restricciones(df: pd.DataFrame, idx12: list, sin_alivios, aliviadas, 
             "aliviadas": [r(aliviadas.get(p, np.nan)) for p in idx12], "conceptos": conceptos, "residuo": res}
 
 
+# El mes cerrado es el último mes en que XM publicó completas todas estas series: si a una le falta un día, el informe
+# se queda en el mes anterior. Los precios de contratos no frenan el mes (XM los publica con huecos); se informan aparte.
+TX_CLAVE = ("CompBolsNaciEner", "CompBolsaNacMoneda", "DemaCome", "RestAliv")
+
+
+def mes_con_transacciones_completas(xm, fin: date, intentos: int = 3) -> date:
+    for _ in range(intentos):
+        mes = pd.Period(fin, "M")
+        a, b = mes.start_time.date(), mes.end_time.date()
+        faltan = [m for m in TX_CLAVE if xm.horaria(m, "Sistema", a, b)["Date"].nunique() < mes.days_in_month]
+        if not faltan:
+            return fin
+        log.info("%s incompleto en %s: el mes cerrado pasa al anterior", ", ".join(faltan), mes)
+        fin = (mes.start_time - pd.Timedelta(days=1)).date()
+    return fin
+
+
 class DatosIncompletos(RuntimeError):
     """Una serie clave llegó vacía: no se publica y se conserva el JSON anterior."""
 
@@ -250,6 +267,7 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
     if fin is None:
         corte_tx = xm.ultima_fecha("CompBolsNaciEner") or hoy - timedelta(days=40)
         fin = corte_tx if pd.Timestamp(corte_tx).is_month_end else (pd.Timestamp(corte_tx).replace(day=1) - timedelta(days=1)).date()
+        fin = mes_con_transacciones_completas(xm, fin)
     corte_tx = fin
     mf = pd.Period(fin, "M")
     CONTROL["mes_fin"], CONTROL["incompletos"] = mf, set()
@@ -386,7 +404,6 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
     e_ult = vol.iloc[-1] if len(vol) else None
     e_pct, e_fecha = (float(e_ult["pct"]), e_ult["Date"]) if e_ult is not None else (np.nan, pd.Timestamp(corte_d))
     vs = vol.set_index("Date")["pct"]
-    e_aa = vs.get(e_fecha - pd.DateOffset(years=1), np.nan)
     vm_ = vol[vol["Date"] <= pd.Timestamp(fin)]                       # embalse al cierre del mes del informe
     e_mf, e_mf_fecha = (float(vm_["pct"].iloc[-1]), vm_["Date"].iloc[-1]) if len(vm_) else (np.nan, pd.Timestamp(fin))
     e_mf_aa = vs.get(e_mf_fecha - pd.DateOffset(years=1), np.nan)
@@ -419,7 +436,9 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
         d = d.assign(y=d["Date"].dt.year, m=d["Date"].dt.month)
         t = (d.groupby(["y", "m"])[col].mean() if how == "mean" else d.sort_values("Date").groupby(["y", "m"])[col].last()).unstack(0)
         h = t[[c for c in t.columns if y0 - ANIOS_HISTORIA <= c < y0]]
-        return {"x": MESES, "actual": serie(t.get(y0, pd.Series(dtype=float)), range(1, 13), 1),
+        act = t.get(y0, pd.Series(dtype=float))
+        act = act[act.index <= mf.month]               # el año en curso llega hasta el mes cerrado, como el resto de la banda
+        return {"x": MESES, "actual": serie(act, range(1, 13), 1),
                 "prom": serie(h.mean(axis=1), range(1, 13), 1), "min": serie(h.min(axis=1), range(1, 13), 1),
                 "max": serie(h.max(axis=1), range(1, 13), 1)}
     est_p, est_e = estac(pb, "valor", "mean"), estac(vol, "pct", "last")
@@ -789,11 +808,15 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
                            if hist_p else "Sin historia suficiente para comparar el mes"),
         "contratos_mercado": (f"Contratos regulados a {fnum(REG.get(mf, np.nan), 1)} $/kWh en {mtxt}, "
                               f"{fnum(abs(p_mes - REG.get(mf, np.nan)))} $/kWh {'por debajo' if p_mes >= REG.get(mf, np.nan) else 'por encima'} de bolsa"
-                              + (f"; en la publicación de SIMEM del {fwd_pub}, los contratos entre agentes con entrega de {fwd_rango} "
-                                 f"promedian {fnum(fwd12)} $/kWh" if not math.isnan(fwd12) else "")),
+                              if not pd.isna(REG.get(mf, np.nan)) else
+                              f"XM aún no publica completo el precio promedio de contratos de {mtxt}; el último mes con dato fue "
+                              f"{mes_c(REG.dropna().index.max()) if REG.notna().any() else 'sin dato'}"),
+        "futuro": (f"En la publicación de SIMEM del {fwd_pub}, los contratos entre agentes con entrega de {fwd_rango} promedian "
+                   f"{fnum(fwd12)} $/kWh, {signo(var_pct(fwd12, p_mes))} frente a la bolsa de {mtxt}"
+                   if not math.isnan(fwd12) else "SIMEM no publicó 12 meses de contratos con entrega futura"),
         "demanda": f"La demanda del SIN sumó {fnum(DEM.get(mf, np.nan))} GWh en {mtxt}, {signo(vm(DEM)[2])} frente al año anterior",
         "restricciones": f"Restricciones aliviadas por ${fnum(rest_mes, 1)} mil millones en {mtxt}, {fnum(rest_unit, 1)} $/kWh de demanda comercial",
-        "embalses": f"Embalses en {fnum(e_pct, 1)}% al {fecha(e_fecha)}, {signo(e_pct - e_aa, 1, 'pp')} frente a un año atrás",
+        "embalses": f"Embalses en {fnum(e_mf, 1)}% al cierre de {mtxt}, {signo(e_mf - e_mf_aa, 1, 'pp')} frente a un año atrás",
         "aportes": f"Aportes al {fnum(a_mes)}% de la media histórica en {mtxt}; {bajo_media} de los últimos {n_apo} meses con dato estuvieron por debajo de la media",
         "bolsa": f"Compras en bolsa por {fnum(cbm)} GWh (${fnum(CBC.get(mf, np.nan))} mil millones) en {mtxt}, {signo(cb_aa)} anual",
         "contratos": (f"En {mtxt}, las compras en bolsa de los comercializadores equivalen al {fnum(EXP.get(mf, np.nan), 1)}% de la demanda comercial; "
@@ -820,23 +843,23 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
     })
 
     kpis = [
-        {"rotulo": f"Precio de bolsa {mtxt}", "valor": fnum(p_mes), "unidad": "$/kWh",
+        {"horizonte": "mes", "rotulo": f"Precio de bolsa {mtxt}", "valor": fnum(p_mes), "unidad": "$/kWh",
          "variacion": f"{signo(p_mm)} frente al mes anterior", "nota": f"{signo(p_aa)} frente a {mes_c(mf - 12)}"},
-        {"rotulo": "Precio promedio de 12 meses", "valor": fnum(p12), "unidad": "$/kWh",
+        {"horizonte": "mes", "rotulo": "Precio promedio de 12 meses", "valor": fnum(p12), "unidad": "$/kWh",
          "variacion": f"{signo(var_pct(p12, p12_ant))} frente al año anterior", "nota": f"Máximo horario de {mtxt}: {fnum(max_h)} $/kWh"},
-        {"rotulo": f"Contratos con entrega futura, {fwd_rango or 'próximos 12 meses'}", "valor": fnum(fwd12), "unidad": "$/kWh",
+        {"horizonte": "futuro", "rotulo": f"Contratos con entrega futura, {fwd_rango or 'próximos 12 meses'}", "valor": fnum(fwd12), "unidad": "$/kWh",
          "variacion": f"{signo(var_pct(fwd12, p_mes))} frente a la bolsa de {mtxt}",
          "nota": f"Contratos entre agentes, SIMEM, publicación del {fwd_pub}" if fwd_pub else "SIMEM no publicó 12 meses de entrega"},
-        {"rotulo": f"Embalses del SIN al cierre de {mtxt}", "valor": fnum(e_mf, 1), "unidad": "%",
+        {"horizonte": "mes", "rotulo": f"Embalses del SIN al cierre de {mtxt}", "valor": fnum(e_mf, 1), "unidad": "%",
          "variacion": f"{signo(e_mf - e_mf_aa, 1, 'pp')} frente a un año atrás",
-         "nota": f"Último dato: {fnum(e_pct, 1)}% al {fecha(e_fecha)}"},
-        {"rotulo": f"Aportes hídricos {mtxt}", "valor": fnum(a_mes), "unidad": "% de la media",
+         "nota": f"Volumen útil al {fecha(e_mf_fecha)}"},
+        {"horizonte": "mes", "rotulo": f"Aportes hídricos {mtxt}", "valor": fnum(a_mes), "unidad": "% de la media",
          "variacion": f"12 meses: {fnum(a12, 1)}% de la media", "nota": f"{bajo_media} de {n_apo} meses por debajo de la media"},
-        {"rotulo": "Demanda del SIN, 12 meses", "valor": fnum(d_tot / 1000, 1), "unidad": "TWh",
+        {"horizonte": "mes", "rotulo": "Demanda del SIN, 12 meses", "valor": fnum(d_tot / 1000, 1), "unidad": "TWh",
          "variacion": f"{signo(d_var)} frente al año anterior", "nota": f"{mtxt}: {signo(vm(DEM)[2])} anual"},
-        {"rotulo": "Compras en bolsa, 12 meses", "valor": fnum(cb_tot / 1000, 1), "unidad": "TWh",
+        {"horizonte": "mes", "rotulo": "Compras en bolsa, 12 meses", "valor": fnum(cb_tot / 1000, 1), "unidad": "TWh",
          "variacion": f"{signo(cb_var)} frente al año anterior", "nota": f"{mtxt}: {signo(cb_aa)} anual"},
-        {"rotulo": f"Cobertura de la demanda comercial, {mtxt}", "valor": fnum(COB.get(mf, np.nan), 1), "unidad": "%",
+        {"horizonte": "mes", "rotulo": f"Cobertura de la demanda comercial, {mtxt}", "valor": fnum(COB.get(mf, np.nan), 1), "unidad": "%",
          "variacion": f"12 meses: {fnum(cob12, 1)}%", "nota": "100% − compras en bolsa de comercializadores ÷ demanda comercial"},
     ]
     ult_p = pb.dropna(subset=["valor"]).iloc[-1] if len(pb) else None
@@ -848,6 +871,8 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
     return {
         "meta": {"generado": datetime.now(timezone(timedelta(hours=-5))).strftime("%Y-%m-%d %H:%M"),
                  "corte_diario": fecha(corte_d), "corte_tx": fecha(corte_tx), "mes": mtxt,
+                 "corte_diario_iso": str(corte_d), "corte_tx_iso": str(corte_tx),
+                 "futuro": {"desde": fwd_rango.split(" a ")[0] if fwd_rango else None, "publicacion": fwd_pub},
                  "periodo": f"{mes_l(meses[0])} a {mes_l(mf)}",
                  "incompletos": [{"metrica": m, "mes": mes_c(p), "dias": d, "dias_mes": t} for m, p, d, t in sorted(CONTROL["incompletos"])],
                  "fallas": list(getattr(xm, "fallas", [])) + list(getattr(sm, "fallas", [])),
