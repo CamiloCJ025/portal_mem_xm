@@ -790,8 +790,10 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
                            if hist_p else "Sin historia suficiente para comparar el mes"),
         "contratos_mercado": (f"Contratos regulados a {fnum(REG.get(mf, np.nan), 1)} $/kWh en {mtxt}, "
                               f"{fnum(abs(p_mes - REG.get(mf, np.nan)))} $/kWh {'por debajo' if p_mes >= REG.get(mf, np.nan) else 'por encima'} de bolsa"
-                              + (f"; en la publicación de SIMEM del {fwd_pub}, los contratos entre agentes con entrega de {fwd_rango} "
-                                 f"promedian {fnum(fwd12)} $/kWh" if not math.isnan(fwd12) else "")),
+),
+        "futuro": (f"En la publicación de SIMEM del {fwd_pub}, los contratos entre agentes con entrega de {fwd_rango} promedian "
+                   f"{fnum(fwd12)} $/kWh, {signo(var_pct(fwd12, p_mes))} frente a la bolsa de {mtxt}"
+                   if not math.isnan(fwd12) else "SIMEM no publicó 12 meses de contratos con entrega futura"),
         "demanda": f"La demanda del SIN sumó {fnum(DEM.get(mf, np.nan))} GWh en {mtxt}, {signo(vm(DEM)[2])} frente al año anterior",
         "restricciones": f"Restricciones aliviadas por ${fnum(rest_mes, 1)} mil millones en {mtxt}, {fnum(rest_unit, 1)} $/kWh de demanda comercial",
         "embalses": f"Embalses en {fnum(e_mf, 1)}% al cierre de {mtxt}, {signo(e_mf - e_mf_aa, 1, 'pp')} frente a un año atrás",
@@ -830,7 +832,7 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
          "nota": f"Contratos entre agentes, SIMEM, publicación del {fwd_pub}" if fwd_pub else "SIMEM no publicó 12 meses de entrega"},
         {"horizonte": "mes", "rotulo": f"Embalses del SIN al cierre de {mtxt}", "valor": fnum(e_mf, 1), "unidad": "%",
          "variacion": f"{signo(e_mf - e_mf_aa, 1, 'pp')} frente a un año atrás",
-         "nota": f"Último dato: {fnum(e_pct, 1)}% al {fecha(e_fecha)}"},
+         "nota": f"Volumen útil al {fecha(e_mf_fecha)}"},
         {"horizonte": "mes", "rotulo": f"Aportes hídricos {mtxt}", "valor": fnum(a_mes), "unidad": "% de la media",
          "variacion": f"12 meses: {fnum(a12, 1)}% de la media", "nota": f"{bajo_media} de {n_apo} meses por debajo de la media"},
         {"horizonte": "mes", "rotulo": "Demanda del SIN, 12 meses", "valor": fnum(d_tot / 1000, 1), "unidad": "TWh",

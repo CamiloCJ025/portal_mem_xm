@@ -59,7 +59,7 @@ def test_escasez_solo_activacion_y_ponderado(base):
 
 def test_curva_futura_en_titular_con_primeros_12_meses_publicados(base):
     d, _, _ = base
-    t = d["titulares"]["contratos_mercado"]
+    t = d["titulares"]["futuro"]                     # la curva futura va en la banda «Hacia adelante»
     assert "dic-26 a nov-27" in t and "promedia" in t
 
 
@@ -231,3 +231,10 @@ def test_meta_con_cortes_por_banda(base):
     assert m["futuro"] == {"desde": "dic-26", "publicacion": "1 de diciembre de 2026"}
     assert {k["horizonte"] for k in d["kpis"]} == {"mes", "futuro"}
     assert [k["horizonte"] for k in d["kpis"]].count("futuro") == 1
+
+
+def test_titulares_separados_por_banda(base):
+    d, _, _ = base
+    t = d["titulares"]
+    assert "SIMEM" not in t["contratos_mercado"]                  # mes cerrado: solo contratos vigentes frente a bolsa
+    assert "dic-26 a nov-27" in t["futuro"] and "frente a la bolsa de oct-26" in t["futuro"]

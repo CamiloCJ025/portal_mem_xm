@@ -10,7 +10,7 @@
   let D = null;
   const S = { periodo: +(leer("mem-periodo") || 12), unidad: "gwh", agrupa: "tec", vistadem: "mensual", planta: null,
               ventana: +(leer("mem-ventana") || 45), plantaR: null, dia: null,
-              vterm: +(leer("mem-vterm") || 90), hsicep: +(leer("mem-hsicep") || 24) };
+              hsicep: +(leer("mem-hsicep") || 24) };
   const ESC_DASH = { PrecEscaAct: "10 5", PrecEscaPon: "6 3 2 3" };
   const ESC_COLOR = { PrecEscaAct: "--rojo", PrecEscaPon: "--ambar" };
   const TEC_COLOR = { "Hidráulica": "--azul", "Térmica": "--navy", "Solar": "--verde", "Eólica": "--celeste", "Cogeneración": "--gris-suave" };
@@ -38,11 +38,16 @@
     const i = fechas.findIndex((f) => f >= iso);
     return i < 0 ? 0 : i;
   }
-  const corteDiario = (o, claves) => {
-    const i = desdeDiario(o.x), r = { x: o.x.slice(i) };
-    claves.forEach((k) => (r[k] = (o[k] || []).slice(i)));
+  // hasta = "AAAA-MM-DD": en la banda del mes cerrado los diarios terminan el último día del mes del informe
+  const corteDiario = (o, claves, hasta) => {
+    const i = desdeDiario(o.x);
+    let j = o.x.length;
+    if (hasta) { j = o.x.findIndex((f) => f > hasta); if (j < 0) j = o.x.length; }
+    const r = { x: o.x.slice(i, j) };
+    claves.forEach((k) => (r[k] = (o[k] || []).slice(i, j)));
     return r;
   };
+  const finMes = () => (D && D.meta.corte_tx_iso) || undefined;
 
   // ---------------- textos fijos
   function indicador(k) {
@@ -55,31 +60,61 @@
     return d;
   }
 
+  const MESES_L = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+  const mesLargo = (iso) => { if (!iso) return ""; const [a, mm] = iso.split("-"); const t = `${MESES_L[+mm - 1]} de ${a}`; return t[0].toUpperCase() + t.slice(1); };
+  const MES_C = { ene: 0, feb: 1, mar: 2, abr: 3, may: 4, jun: 5, jul: 6, ago: 7, sep: 8, oct: 9, nov: 10, dic: 11 };
+  const mesCortoLargo = (c) => { const [mm, aa] = (c || "").split("-"); return mm in MES_C ? `${MESES_L[MES_C[mm]]} de 20${aa}` : c; };
+  const diaLargo = (iso) => new Date(iso + "T12:00").toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" });
+
+  // cabeceras de banda y regla de tiempo del encabezado: la fecha de corte y el alcance del control de cada banda
+  function bandas() {
+    const m = D.meta, R = D.reciente, xm = ultimos(D.precio.mensual.x);
+    const xd = R && R.x ? R.x.slice(-S.ventana) : [];
+    $("fecha-diario").textContent = `Hasta el ${m.corte_diario}`;
+    $("alcance-diario").textContent = xd.length ? `Últimos ${S.ventana} días, del ${diaLargo(xd[0])} al ${diaLargo(xd[xd.length - 1])}. ` +
+      "Cada gráfico muestra el último día que XM ha publicado para esa variable." : "";
+    $("fecha-mes").textContent = mesLargo(m.corte_tx_iso);
+    $("alcance-mes").textContent = `Últimos ${S.periodo} meses, de ${mesCortoLargo(xm[0])} a ${mesCortoLargo(xm[xm.length - 1])}, ` +
+      `frente a los mismos meses del año anterior. Los gráficos diarios de esta banda terminan el ${m.corte_tx}.`;
+    const f = m.futuro || {};
+    $("fecha-futuro").textContent = f.desde ? `Desde ${mesCortoLargo(f.desde)}` : "Sin publicación reciente";
+    $("alcance-futuro").textContent = f.publicacion ? `Publicación de SIMEM del ${f.publicacion}; horizonte de ${S.hsicep} meses de entrega.` : "";
+    const [, mmD, ddD] = (m.corte_diario_iso || "--").split("-");
+    $("regla-diario").textContent = mmD ? `al ${+ddD} ${Object.keys(MES_C)[+mmD - 1]}` : "";
+    $("regla-mes").textContent = m.mes;
+    $("regla-futuro").textContent = f.desde ? `desde ${f.desde}` : "";
+  }
+
   function textos() {
     const m = D.meta;
-    // portada con un solo corte: el último mes con transacciones; el último día publicado va aparte y rotulado
+    // portada: el titular es el mes cerrado; debajo, un resumen por banda de tiempo con su propia fecha
     const pm = D.precio.mensual, ip = pm.actual.length - 1, dm = D.demanda, id = dm.var.length - 1;
     const kEsc = (D.precio.kpis || []).find((x) => /escasez/i.test(x.rotulo));
     $("titular-principal").textContent = `Bolsa en ${G.fmt(pm.actual[ip], 0)} $/kWh en ${m.mes}` +
       (kEsc ? `, ${kEsc.valor}% del precio de escasez de activación` : "");
     const kpi = (re) => (D.kpis || []).find((x) => re.test(x.rotulo));
-    const kEmb = kpi(/^Embalses/), kFwd = kpi(/^Contratos con entrega futura/), kCob = kpi(/^Cobertura/);
-    const cifras = [       // el precio y su relación con la escasez ya están en el titular
-      kEmb && [`Volumen útil de los embalses al cierre de ${m.mes}`, kEmb.valor, "%"],
-      [`Demanda del SIN, ${m.mes} frente al año anterior`, (dm.var[id] > 0 ? "+" : dm.var[id] < 0 ? "−" : "") + G.fmt(Math.abs(dm.var[id]), 1), "%"],
-      kFwd && kFwd.valor !== "n.d." && [kFwd.rotulo, kFwd.valor, "$/kWh"],
-      kCob && [kCob.rotulo, kCob.valor, "%"],
-    ].filter(Boolean);
-    $("portada-cifras").innerHTML = cifras.map(([t, v, u]) => `<div><dt>${esc(t)}</dt><dd>${esc(v)}<small>${esc(u)}</small></dd></div>`).join("");
-    const u = D.ultimo_dia || {};
-    $("portada-ultimo").textContent = u.fecha
-      ? `Último día publicado por XM, ${u.fecha}: precio de bolsa ${G.fmt(u.precio, 1)} $/kWh` +
-        (u.embalse_fecha ? `; embalses ${G.fmt(u.embalse, 1)}% al ${u.embalse_fecha}` : "") +
-        (u.estatuto ? `; Estatuto de desabastecimiento (${u.estatuto_fecha}): ${u.estatuto}` : "") + "."
-      : "";
+    const kFwd = kpi(/^Contratos con entrega futura/), kCob = kpi(/^Cobertura/), u = D.ultimo_dia || {};
+    const signo = (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + G.fmt(Math.abs(v), 1);
+    const col = (href, titulo, fecha, filas) => `<section class="resumen__col"><a class="resumen__cabeza" href="${href}">` +
+      `<span>${esc(titulo)}</span><small>${esc(fecha)}</small></a><dl>` +
+      filas.filter(Boolean).map(([t, v, un]) => `<div><dt>${esc(t)}</dt><dd>${esc(v)}<small>${esc(un)}</small></dd></div>`).join("") + "</dl></section>";
+    $("resumen").innerHTML = [
+      col("#diario", "Último día publicado", u.fecha || m.corte_diario, [
+        hay(u.precio) && ["Precio de bolsa", G.fmt(u.precio, 1), "$/kWh"],
+        hay(u.embalse) && ["Volumen útil de los embalses", G.fmt(u.embalse, 1), "%"],
+        u.estatuto && ["Estatuto de desabastecimiento", u.estatuto, ""]]),
+      col("#mes", "Mes cerrado", mesLargo(m.corte_tx_iso), [
+        ["Precio de bolsa promedio", G.fmt(pm.actual[ip], 1), "$/kWh"],
+        hay(dm.var[id]) && ["Demanda del SIN frente al año anterior", signo(dm.var[id]), "%"],
+        kCob && ["Cobertura de la demanda comercial", kCob.valor, "%"]]),
+      col("#futuro", "Hacia adelante", m.futuro && m.futuro.desde ? `Entregas desde ${m.futuro.desde}` : "Sin publicación de SIMEM", [
+        kFwd && kFwd.valor !== "n.d." && ["Contratos entre agentes, 12 meses", kFwd.valor, "$/kWh"],
+        kFwd && kFwd.valor !== "n.d." && ["Frente a la bolsa del mes cerrado", kFwd.variacion.split(" ")[0], ""]]),
+    ].join("");
     const fallas = m.fallas || [];
-    $("contexto").textContent = `Cifras del mes: ${m.mes}, último mes con transacciones publicadas por XM (hasta el ${m.corte_tx}). ` +
-      `Datos diarios hasta el ${m.corte_diario}.` + (fallas.length ? " Algunas consultas no respondieron en esta actualización; ver Metodología." : "");
+    $("contexto").textContent = "XM publica los datos con rezagos distintos: la operación del día llega en pocos días y las transacciones del mes, " +
+      "al mes siguiente. Por eso la página está ordenada en tres bandas, cada una con su fecha de corte." +
+      (fallas.length ? " Algunas consultas no respondieron en esta actualización; ver Metodología." : "");
     document.querySelectorAll("[data-titular]").forEach((h) => { if (h.id !== "hallazgo-agentes") h.textContent = D.titulares[h.dataset.titular] || ""; });
     $("pie-texto").textContent = `Fuente: XM, API Sinergox (servapibi.xm.com.co) y SIMEM (simem.co). Periodo disponible: ${m.periodo}. ` +
       `Actualizado automáticamente el ${m.generado}, hora de Colombia.`;
@@ -95,7 +130,7 @@
           fallas.map((x) => `${esc(x.fuente)} ${esc(x.metrica)}, ${esc(x.desde)} a ${esc(x.hasta)}`).join("; ") + "."
         : "") +
       (sinAg.length ? ` Embalses sin agente asignado en la tabla del portal: ${sinAg.map(esc).join(", ")}.` : "");
-    const k = $("kpis"); k.innerHTML = ""; D.kpis.forEach((x) => k.appendChild(indicador(x)));
+    const k = $("kpis"); k.innerHTML = ""; D.kpis.filter((x) => x.horizonte !== "futuro").forEach((x) => k.appendChild(indicador(x)));
     $("kpis-precio").innerHTML = D.precio.kpis.map((x) =>
       `<div><dt>${esc(x.rotulo)}</dt><dd>${esc(x.valor)}<small>${esc(x.unidad)}</small></dd><p>${esc(x.variacion)}</p></div>`).join("");
   }
@@ -231,11 +266,9 @@
     if (!S.dia || !x.includes(S.dia)) S.dia = ultimaFechaCon(R.precio, x);
     const L = (n, v, c, extra) => Object.assign({ n, v: ventana(v), c, tipo: "linea" }, extra || {});
     const B = (n, v, c, extra) => Object.assign({ n, v: ventana(v), c, tipo: "barra" }, extra || {});
-    const fx = (f) => new Date(f + "T12:00").toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" });
-    $("t-reciente").textContent = `Últimos ${S.ventana} días`;
-    $("reciente-corte").textContent = `Datos diarios del ${fx(x[0])} al ${fx(x[x.length - 1])}. Último día publicado por XM: precio de bolsa ${u.precio || "sin dato"}, ` +
-      `disponibilidad por planta ${u.disponibilidad || "sin dato"}, generación por planta ${u.gen_recurso || "sin dato"}, ` +
-      `embalses ${u.embalse || "sin dato"}. Los días sin publicación se muestran vacíos.`;
+    const corto = (t) => (t ? t.replace(/ de (\d{4})$/, "") : "sin dato");
+    $("reciente-corte").textContent = `Último día publicado por XM: precio de bolsa ${corto(u.precio)}, embalses ${corto(u.embalse)}, ` +
+      `disponibilidad por planta ${corto(u.disponibilidad)}, generación por planta ${corto(u.gen_recurso)}. Los días sin publicación se muestran vacíos.`;
 
     // tecnologías: disponibilidad y generación
     const tecs = [...new Set((R.plantas || []).map((p) => p.tec).concat(Object.keys(R.gen_tec || {})))].sort();
@@ -379,7 +412,7 @@
     const cv = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
     const ids = ["g-t-seguimiento", "g-t-merito", "g-t-conteo", "t-termicas"];
     if (!T || !T.x || !T.x.length) { ids.forEach((id) => G.vacio($(id), "Este dato aparecerá con la próxima actualización.")); return; }
-    const n = Math.min(S.vterm, T.x.length), cut = (v) => (v || []).slice(-n), x = cut(T.x);
+    const n = Math.min(S.ventana, T.x.length), cut = (v) => (v || []).slice(-n), x = cut(T.x);
     const sel = $("ft-comb");
     if (!sel.dataset.listo) { [...new Set(T.plantas.map((p) => p.comb))].sort().forEach((t) => { const o = document.createElement("option"); o.value = o.textContent = t; sel.appendChild(o); }); sel.dataset.listo = "1"; }
     const comb = sel.value, q = $("ft-buscar").value.trim().toLowerCase(), filtrado = !!(comb || q);
@@ -511,6 +544,8 @@
 
   function cnd() {
     const K = D.cnd, C = paleta();
+    const cC = document.querySelector('[data-corte="cnd"]');
+    if (cC && K && K.semana) cC.textContent = `Semana del ${K.semana[0]} al ${K.semana[1]}, la más reciente que SIMEM publicó con el pronóstico (publicación del ${K.publicacion}).`;
     if (!K || !K.horas) { ["g-cnd-horas", "g-cnd-dias"].forEach((id) => G.vacio($(id), "Este dato aparecerá con la próxima actualización.")); return; }
     const L = (nn, v, col, ex) => Object.assign({ n: nn, v, c: col, tipo: "linea" }, ex || {});
     const fh = (t) => { const d = new Date(t.replace(" ", "T") + ":00"); return d.toLocaleDateString("es-CO", { weekday: "short", day: "numeric", month: "short" }) + ` ${t.slice(11)}h`; };
@@ -541,6 +576,8 @@
 
   function pruebas() {
     const P = D.pruebas, C = paleta();
+    const cP = document.querySelector('[data-corte="pruebas"]');
+    if (cP && P && P.x) cP.textContent = `Ventana fija de ${P.x.length} días para las pruebas del agente; banderas del CND del último año.`;
     if (!P || !P.x) { ["g-pruebas-dia", "t-pruebas"].forEach((id) => G.vacio($(id), "Este dato aparecerá con la próxima actualización.")); return; }
     const pl = P.plantas || [];
     opciones($("fp-tec"), pl.map((p) => p.tec));
@@ -579,15 +616,18 @@
     const M = (o) => ultimos(o);
 
     // portada: embalses y precio de bolsa en el mismo eje de tiempo
-    const em = corteDiario(D.embalses, ["actual", "anterior"]);
-    const pd = corteDiario(D.precio.diario, ["bolsa", "max_h"]);
+    const emTodo = corteDiario(D.embalses, ["actual", "anterior"]);
+    const em = corteDiario(D.embalses, ["actual", "anterior"], finMes());
+    const pd = corteDiario(D.precio.diario, ["bolsa", "max_h"], finMes());
     const pDia = Object.fromEntries(D.precio.diario.x.map((f, i) => [f, D.precio.diario.bolsa[i]]));
-    G.dibujar($("g-hidro-precio"), { x: em.x, fechas: true, dec: 1, suf: "%", sufEje1: "%", dec2: 0, suf2: " $/kWh", sufEje2: "", series: [
-      A("Volumen útil de los embalses (%)", em.actual, C.celeste, { grosor: 2 }),
-      L("Precio de bolsa ($/kWh, eje derecho)", em.x.map((f) => pDia[f] ?? null), C.navy, { eje: 2, grosor: 2 })] });
+    let iCierre = -1; emTodo.x.forEach((f, i) => { if (f <= finMes()) iCierre = i; });
+    $("cap-hidro-precio").textContent = `Nivel de los embalses del SIN y precio de bolsa diario, hasta el ${D.meta.corte_diario}; la línea marca el cierre de ${D.meta.mes}`;
+    G.dibujar($("g-hidro-precio"), { x: emTodo.x, fechas: true, marca: iCierre < emTodo.x.length - 1 ? iCierre : undefined, dec: 1, suf: "%", sufEje1: "%", dec2: 0, suf2: " $/kWh", sufEje2: "", series: [
+      A("Volumen útil de los embalses (%)", emTodo.actual, C.celeste, { grosor: 2 }),
+      L("Precio de bolsa ($/kWh, eje derecho)", emTodo.x.map((f) => pDia[f] ?? null), C.navy, { eje: 2, grosor: 2 })] });
 
     const escasez = D.escasez || { nombres: {}, diario: {} };
-    const escD = corteDiario(Object.assign({ x: D.precio.diario.x }, escasez.diario), Object.keys(escasez.nombres));
+    const escD = corteDiario(Object.assign({ x: D.precio.diario.x }, escasez.diario), Object.keys(escasez.nombres), finMes());
     const cv = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
     G.dibujar($("g-precio-diario"), { x: pd.x, fechas: true, cero: false, dec: 1, suf: " $/kWh", series: [
       L("Precio de bolsa", pd.bolsa, C.azul, { grosor: 2.2 }), L("Máximo horario", pd.max_h, C.claro, { grosor: 1 }),
@@ -616,7 +656,7 @@
     const dr = D.demanda_real;
     if (dr) {
       if (S.vistadem === "diaria") {
-        const dd = corteDiario({ x: dr.diario.x, v: dr.diario.v }, ["v"]);
+        const dd = corteDiario({ x: dr.diario.x, v: dr.diario.v }, ["v"], finMes());
         G.dibujar($("g-demanda-real"), { x: dd.x, fechas: true, cero: false, dec: 1, suf: " GWh", series: [L("Demanda real diaria", dd.v, C.azul, { grosor: 1.8 })] });
       } else {
         G.dibujar($("g-demanda-real"), { x: M(dr.x), apiladas: true, dec: 0, suf: " GWh", series: [
@@ -693,9 +733,8 @@
 
     const rd = D.rest_diario;
     if (rd) {
-      const c2 = corteDiario(rd, ["ppp", "costo_unitario"]);
-      $("cap-rest-diario").textContent = "Precio de bolsa nacional ponderado y costo unitario de restricciones, diario ($/kWh)" +
-        (rd.ultimo_costo ? `. Restricciones hasta el ${rd.ultimo_costo}; precio hasta el ${rd.ultimo_ppp}` : "");
+      const c2 = corteDiario(rd, ["ppp", "costo_unitario"], finMes());
+      $("cap-rest-diario").textContent = "Precio de bolsa nacional ponderado y costo unitario de restricciones, diario ($/kWh)";
       G.dibujar($("g-rest-diario"), { x: c2.x, fechas: true, dec: 1, suf: " $/kWh", dec2: 1, suf2: " $/kWh", series: [
         L("Precio de bolsa nacional ponderado (PPP)", c2.ppp, C.navy, { grosor: 1.8 }),
         L("Costo unitario de restricciones (eje derecho)", c2.costo_unitario, C.rojo, { eje: 2, grosor: 1.8 })] });
@@ -760,7 +799,6 @@
     document.querySelectorAll("[data-agrupa]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.agrupa === S.agrupa)));
     document.querySelectorAll("[data-vistadem]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.vistadem === S.vistadem)));
     document.querySelectorAll("[data-ventana]").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.ventana === S.ventana)));
-    document.querySelectorAll("[data-vterm]").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.vterm === S.vterm)));
     document.querySelectorAll("[data-hsicep]").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.hsicep === S.hsicep)));
   }
   function marcarTema() {
@@ -771,7 +809,7 @@
   }
   function controles() {
     document.querySelectorAll("[data-periodo]").forEach((b) => b.addEventListener("click", () => {
-      S.periodo = +b.dataset.periodo; guardar("mem-periodo", S.periodo); marcarPeriodo(); graficos();
+      S.periodo = +b.dataset.periodo; guardar("mem-periodo", S.periodo); marcarPeriodo(); if (D) { graficos(); bandas(); }
     }));
     document.querySelectorAll("[data-unidad]").forEach((b) => b.addEventListener("click", () => {
       S.unidad = b.dataset.unidad; marcarPeriodo(); graficos();
@@ -786,10 +824,7 @@
     $("f-puente-mes").addEventListener("change", () => D && puente());
     ["fp-tec", "fp-buscar"].forEach((id) => $(id).addEventListener("input", () => D && pruebas()));
     document.querySelectorAll("[data-hsicep]").forEach((b) => b.addEventListener("click", () => {
-      S.hsicep = +b.dataset.hsicep; guardar("mem-hsicep", S.hsicep); marcarPeriodo(); if (D) sicep();
-    }));
-    document.querySelectorAll("[data-vterm]").forEach((b) => b.addEventListener("click", () => {
-      S.vterm = +b.dataset.vterm; guardar("mem-vterm", S.vterm); marcarPeriodo(); if (D) termicas();
+      S.hsicep = +b.dataset.hsicep; guardar("mem-hsicep", S.hsicep); marcarPeriodo(); if (D) { sicep(); bandas(); }
     }));
     $("dia-fecha").addEventListener("change", (ev) => { S.dia = ev.target.value; if (D) reciente(); });
     $("dia-ult").addEventListener("click", () => { if (D && D.reciente) { S.dia = ultimaFechaCon(D.reciente.precio, ventana(D.reciente.x)); reciente(); } });
@@ -800,7 +835,7 @@
       if (k >= 0) { S.dia = xw[k]; reciente(); }
     });
     document.querySelectorAll("[data-ventana]").forEach((b) => b.addEventListener("click", () => {
-      S.ventana = +b.dataset.ventana; guardar("mem-ventana", S.ventana); marcarPeriodo(); if (D) reciente();
+      S.ventana = +b.dataset.ventana; guardar("mem-ventana", S.ventana); marcarPeriodo(); if (D) { reciente(); termicas(); bandas(); }
     }));
     $("tema").addEventListener("click", () => {
       const t = document.documentElement.dataset.tema === "oscuro" ? "claro" : "oscuro";
@@ -810,7 +845,7 @@
     $("f-buscar").addEventListener("input", () => agentes(paleta()));
     document.addEventListener("click", (ev) => {
       const b = ev.target.closest("[data-csv]");
-      if (b) { const id = b.dataset.csv, suf = /-d-/.test(id) ? S.dia : /-r-/.test(id) ? `${S.ventana}d` : /-t-|termicas/.test(id) ? `${S.vterm}d` : `${S.periodo}m`;
+      if (b) { const id = b.dataset.csv, suf = /-d-/.test(id) ? S.dia : /-r-/.test(id) ? `${S.ventana}d` : /-t-|termicas/.test(id) ? `${S.ventana}d` : `${S.periodo}m`;
               G.csv($(id), `${id.replace(/^[gt]-/, "mem-")}-${suf}`); }
     });
     const enlaces = [...document.querySelectorAll(".navegacion a")];
@@ -818,18 +853,22 @@
       if (en.isIntersecting) enlaces.forEach((a) => a.setAttribute("aria-current", a.hash === "#" + en.target.id ? "true" : "false"));
     }), { rootMargin: "-35% 0px -60% 0px" });
     document.querySelectorAll("main .seccion[id]").forEach((s) => obs.observe(s));
+    const regla = [...document.querySelectorAll(".regla a")];
+    const obsB = new IntersectionObserver((entradas) => entradas.forEach((en) => {
+      if (en.isIntersecting) regla.forEach((a) => a.setAttribute("aria-current", a.hash === "#" + en.target.id ? "true" : "false"));
+    }), { rootMargin: "-30% 0px -65% 0px" });
+    document.querySelectorAll("main .banda[id]").forEach((b) => obsB.observe(b));
     let t;
     window.addEventListener("resize", () => { clearTimeout(t); t = setTimeout(() => D && graficos(), 150); });
   }
 
   if (![3, 6, 12].includes(S.periodo)) S.periodo = 12;
   if (![15, 30, 45].includes(S.ventana)) S.ventana = 45;
-  if (![30, 60, 90].includes(S.vterm)) S.vterm = 90;
   if (![12, 24, 60].includes(S.hsicep)) S.hsicep = 24;
   marcarPeriodo(); marcarTema(); controles();
   fetch("data/mem.json", { cache: "no-cache" })
     .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
-    .then((d) => { D = d; textos(); estatuto(); graficos(); })
+    .then((d) => { D = d; textos(); bandas(); estatuto(); graficos(); })
     .catch(() => {
       $("titular-principal").textContent = "No se pudieron cargar los datos";
       $("contexto").textContent = "Vuelva a cargar la página en unos minutos. Si el problema sigue, revise la última ejecución de la tarea de actualización en GitHub (Actions).";
