@@ -60,6 +60,19 @@ EMBALSE_CENTRAL = {
 # Solo los dos precios de escasez que sirven de referencia: el de activación (umbral a partir del cual se hacen exigibles las
 # OEF) y el ponderado. PrecEscaMarg y PrecEscaSup coinciden con el de activación y PrecEscaInf no es un umbral del sistema.
 ESCASEZ = {"PrecEscaAct": "Precio de escasez de activación", "PrecEscaPon": "Precio de escasez ponderado"}
+# SIMEM 35d7ef: conceptos que se suman o se restan a las restricciones (nombres del diccionario de SIMEM)
+CONCEPTOS_RESTRICCIONES = {
+    "DIVRC": "Distribución valor a recaudar por comercializadores", "DAGAR": "Ejecución de garantías",
+    "DPEVT": "Alivio excedente por valor total de desviaciones positivas", "DIARD": "Valor aliviar RD",
+    "ALRAU": "Alivio restricciones autogeneradores", "DIAUD": "Distribución de auditorías",
+    "DISEG": "Restricciones eléctricas u operativas", "DIRGT": "Ingreso regulado al grupo térmico (OPACGNI)",
+    "DISAR": "Restricciones a cargo de la demanda", "DIEVE": "Alivio desviaciones estatuto de desabastecimiento",
+    "ALDES": "Alivio de desviaciones Res. CREG 060 de 2019", "CIOEF": "Incumplimiento OEF de recursos NDC",
+    "ERFI": "Excedentes por rendimientos financieros", "ALGEF": "Alivio de generación forzada en mérito",
+    "RENAL": "Rentas de congestión", "VCGF": "Valor cobro por generación forzada",
+    "DIRRD": "Valor a recaudar respuesta a la demanda", "DSNTF": "Saldo neto TIE fuera de mérito",
+    "CDNCE": "Cobro a la demanda no cubierta por EVEA", "DIREC": "Pago de cogeneradores",
+}
 MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
 MESES_L = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
 
@@ -188,6 +201,29 @@ def nombres_agentes(ag: pd.DataFrame) -> tuple[dict, dict]:
     return out, grupos
 
 
+def puente_restricciones(df: pd.DataFrame, idx12: list, sin_alivios, aliviadas, fmt_mes) -> dict:
+    """Puente mensual de las restricciones sin alivios (RestSinAliv) a las aliviadas (RestAliv) con los conceptos que SIMEM
+    publica en 35d7ef, con el signo con que se publican. Lo que esos conceptos no explican queda como residuo, sin repartir.
+    Un mes con días faltantes en SIMEM queda sin dato. Valores en miles de millones de COP."""
+    col = lambda *c: next((x for x in c if x in df.columns), None)
+    cf, cc, cv, cver = col("Fecha", "FechaHora", "FechaOperacion"), col("CodigoVariable", "CodigoConcepto"), col("Valor"), col("Version")
+    if df.empty or not (cf and cc and cv):
+        return {}
+    d = df.assign(F=pd.to_datetime(df[cf]).dt.normalize(), C=df[cc].astype(str).str.upper(), V=pd.to_numeric(df[cv], errors="coerce"))
+    if cver:
+        d = d.sort_values(cver).drop_duplicates(["F", "C"], keep="last")          # última versión de cada día y concepto
+    d = d.assign(mes=d["F"].dt.to_period("M"))
+    ok = {m for m, n in d.groupby("mes")["F"].nunique().items() if n == m.days_in_month}
+    tab = d[d["mes"].isin(ok)].groupby(["C", "mes"])["V"].sum().unstack().reindex(columns=idx12) * MILMILL
+    tab = tab[tab.abs().sum(axis=1) > 0]
+    tab = tab.reindex(tab.abs().sum(axis=1).sort_values(ascending=False).index)
+    tot = tab.sum(min_count=1)
+    conceptos = {c: {"n": CONCEPTOS_RESTRICCIONES.get(c, c), "v": [r(tab.loc[c, p] if p in ok else np.nan) for p in idx12]} for c in tab.index}
+    res = [r(aliviadas.get(p, np.nan) - sin_alivios.get(p, np.nan) - tot.get(p, np.nan)) if p in ok else None for p in idx12]
+    return {"x": [fmt_mes(p) for p in idx12], "sin_alivios": [r(sin_alivios.get(p, np.nan)) for p in idx12],
+            "aliviadas": [r(aliviadas.get(p, np.nan)) for p in idx12], "conceptos": conceptos, "residuo": res}
+
+
 class DatosIncompletos(RuntimeError):
     """Una serie clave llegó vacía: no se publica y se conserva el JSON anterior."""
 
@@ -303,6 +339,7 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
     real_h = xm.horas("DemaReal", "Sistema", corte_d - timedelta(days=DIAS_CND), corte_d)
     ban_ag = sm.dataset("D387AB", corte_d - timedelta(days=DIAS_TERMICAS - 1), corte_d)
     ban_cnd = sm.dataset("51fea2", corte_d - timedelta(days=365), corte_d)
+    conc_r = sm.dataset("35d7ef", ini, fin)                                 # conceptos adicionados a restricciones
 
     # ---------------- series mensuales
     idx12 = list(meses)
@@ -849,7 +886,8 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
         "disponibilidad": {"x": X12, "tecnologias": {t: serie(disp_tec[t], idx12, 0) for t in disp_tec.columns},
                            "plantas": plantas_disp, "cap_fecha": cap_fecha},
         "restricciones": {"x": X12, "rest": serie(CAR["rest"], idx12, 1), "desv": serie(CAR["desv"], idx12, 1), "agc": serie(CAR["agc"], idx12, 1),
-                          "desv_dias": [int(desv_dias.get(p, 0)) for p in idx12], "saltos": saltos},
+                          "desv_dias": [int(desv_dias.get(p, 0)) for p in idx12], "saltos": saltos,
+                          "puente": puente_restricciones(conc_r, idx12, RSA, CAR["rest"], mes_c)},
         "embalses": {"x": [d.strftime("%Y-%m-%d") for d in edia["Date"]], "actual": [r(v, 1) for v in edia["pct"]], "anterior": edia_aa,
                      "agentes": emb_rank, "condicion": condicion, "condicion_fecha": cond_fecha},
         "aportes": {"x": X12, "aportes": serie(APO, idx12, 0), "media": serie(MED, idx12, 0),

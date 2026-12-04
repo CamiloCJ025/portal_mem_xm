@@ -504,7 +504,7 @@
   <section id="restricciones" class="seccion">
     <div class="marco">
       <h2>Restricciones, desviaciones y AGC</h2>
-      <p class="proposito">Para ver cuánto cuestan las restricciones y otros cargos del sistema y cuánto representan por kWh de demanda.</p>
+      <p class="proposito">Para ver cuánto cuestan las restricciones, que pagan los comercializadores y por tanto la demanda, cuánto representan por kWh, y cuánto liquidan los generadores por desviaciones y AGC.</p>
       <p class="hallazgo" data-titular="rest_tarifa"></p>
       <figure class="grafico">
           <div class="grafico__cabeza"><figcaption id="cap-rest-diario">Precio de bolsa nacional ponderado y costo unitario de restricciones, diario ($/kWh)</figcaption><button type="button" class="enlace" data-csv="g-rest-diario">Descargar CSV</button></div>
@@ -514,15 +514,28 @@
       <figure class="grafico">
           <div class="grafico__cabeza"><figcaption>Precio de bolsa frente a restricciones por kWh de demanda comercial, mensual ($/kWh)</figcaption><button type="button" class="enlace" data-csv="g-rest-tarifa">Descargar CSV</button></div>
           <div id="g-rest-tarifa" class="lienzo"></div>
-          <p class="fuente">Fuente: XM Sinergox: PrecBolsNaci, RestAliv (valor a cargo de los comercializadores por restricciones después de aplicar los alivios), RestSinAliv (según XM, valor de la generación de seguridad del sistema asociada a limitaciones de la red de transporte) y DemaCome. Valor por kWh = valor mensual ÷ demanda comercial del mes; no es la componente tarifaria de cada comercializador.</p>
+          <p class="fuente">Fuente: XM Sinergox: PrecBolsNaci, RestAliv (restricciones aliviadas: según XM, valor a cargo de los comercializadores por concepto de restricciones después de aplicar los alivios de la regulación vigente, Resolución CREG 034 de 2001), RestSinAliv (restricciones sin alivios: según XM, valor de la generación de seguridad total del sistema por limitaciones en la capacidad de transporte de las redes del SIN, sin alivios ni sobrecostos) y DemaCome. Las aliviadas pueden quedar por encima de las sin alivios porque, además de restar alivios como las rentas de congestión o la ejecución de garantías, suman conceptos que no son generación de seguridad por transporte, como el ingreso regulado al grupo térmico, el cobro por generación forzada o el pago de cogeneradores (SIMEM 35d7ef, conceptos adicionados a través de restricciones). Valor por kWh = valor mensual ÷ demanda comercial del mes; no es la componente tarifaria de cada comercializador.</p>
         </figure>
       <p class="hallazgo hallazgo--menor" data-titular="restricciones"></p>
       <figure class="grafico">
           <div class="grafico__cabeza"><figcaption id="cap-cargos">Restricciones aliviadas, desviaciones y AGC (miles de millones de COP)</figcaption><button type="button" class="enlace" data-csv="g-cargos">Descargar CSV</button></div>
           <div id="g-cargos" class="lienzo"></div>
           <p class="ayuda" id="saltos-cargos"></p>
-          <p class="fuente">Fuente: XM Sinergox: RestAliv, DesvMoneda y RespComerAGC. XM no publica DesvMoneda todos los días; el valor del mes suma los días publicados.</p>
+          <p class="fuente">Fuente: XM Sinergox: RestAliv (a cargo de los comercializadores), DesvMoneda (desviaciones de las centrales frente al programa de generación) y RespComerAGC (responsabilidad comercial de los generadores por el servicio de AGC). Las tres no se suman: las restricciones las paga la demanda, mientras que las desviaciones y el AGC los liquidan los generadores. XM no publica DesvMoneda todos los días; el valor del mes suma los días publicados.</p>
         </figure>
+      <div class="bloque" id="puente">
+        <h3>De las restricciones sin alivios a las aliviadas</h3>
+        <p class="proposito">Para ver qué conceptos explican lo que termina pagando la demanda por restricciones en un mes: cuánto suman los cargos adicionados y cuánto restan los alivios.</p>
+        <p class="hallazgo hallazgo--menor" id="hallazgo-puente"></p>
+        <form class="filtros" onsubmit="return false">
+          <label>Mes<select id="f-puente-mes"></select></label>
+        </form>
+        <figure class="grafico">
+          <div class="grafico__cabeza"><figcaption id="cap-puente">Puente de las restricciones del mes (miles de millones de COP)</figcaption><button type="button" class="enlace" data-csv="g-puente">Descargar CSV</button></div>
+          <div id="g-puente" class="barras-h barras-h--puente"></div>
+          <p class="fuente">Fuente: XM Sinergox: RestSinAliv y RestAliv del sistema. SIMEM 35d7ef: conceptos adicionados a través de restricciones, última versión de cada día, con el signo con que SIMEM los publica. Lo que esos conceptos no explican se muestra como diferencia, sin repartir. Solo meses con todos los días publicados en SIMEM.</p>
+        </figure>
+      </div>
     </div>
   </section>
 
@@ -538,7 +551,7 @@
         <dt>Demanda</dt><dd>Tres métricas de XM con usos distintos. Demanda del SIN (DemaSIN) es la cifra de referencia del portal: calculada con la generación neta; se compara con la proyección de la UPME. Demanda real (DemaReal): usuarios regulados y no regulados, sin alumbrado público; DemaRealReg + DemaRealNoReg no siempre suman DemaReal, y la diferencia se muestra aparte. Demanda comercial (DemaCome): demanda de los comercializadores más su participación en las pérdidas del STN y los consumos propios de los generadores; se usa para cobertura y restricciones por kWh.</dd>
         <dt>Generación de seguridad</dt><dd>Suma de GeneSeguridad de todos los recursos; su porcentaje se calcula sobre la generación real del sistema (Gene). Tecnología y energético según el tipo y la fuente de energía de ListadoRecursos; los tipos o combustibles que el portal no reconoce se muestran como "Sin clasificar" o "Térmica sin clasificar".</dd>
         <dt>Disponibilidad</dt><dd>DispoReal por recurso, promedio de las horas reportadas en cada mes, en MW. La disponibilidad por tecnología es la suma de esos promedios de las plantas que reportan DispoReal (plantas despachadas centralmente). Disponibilidad sobre capacidad = DispoReal ÷ CapEfecNeta más reciente del recurso. Generación promedio en MW = energía del día ÷ 24 h.</dd>
-        <dt>Restricciones por kWh</dt><dd>RestAliv (o RestSinAliv) del mes ÷ demanda comercial (DemaCome) del mes. Es un cálculo con datos de XM, no la componente tarifaria que aplica cada comercializador. Un cambio de más de 3 veces frente al mes anterior en restricciones, desviaciones o AGC se señala debajo del gráfico para validarlo; no se corrige.</dd>
+        <dt>Restricciones por kWh</dt><dd>Restricciones aliviadas (RestAliv) o sin alivios (RestSinAliv) del mes ÷ demanda comercial (DemaCome) del mes. La diferencia entre ambas no son solo alivios: las aliviadas también incluyen conceptos adicionados a restricciones que no son generación de seguridad por transporte. Es un cálculo con datos de XM, no la componente tarifaria que aplica cada comercializador. Un cambio de más de 3 veces frente al mes anterior en restricciones, desviaciones o AGC se señala debajo del gráfico para validarlo; no se corrige.</dd>
         <dt>Agentes</dt><dd>Por código SIC o agrupados por las tres primeras letras del código SIC (prefijo). Esa agrupación es una aproximación: no reúne filiales de un mismo grupo empresarial con prefijos distintos. HHI: suma de los cuadrados de las participaciones en porcentaje.</dd>
         <dt>Fuentes combinadas</dt><dd>Cuando XM Sinergox y SIMEM publican el mismo dato, se usa Sinergox y se completan con SIMEM las horas o días más recientes que Sinergox aún no publica; la fuente de cada gráfico lo indica.</dd>
         <dt>SICEP</dt><dd>Sistema Centralizado de Información de Convocatorias Públicas. Los precios futuros son los de la última publicación de SIMEM; PPP es el precio promedio ponderado por la energía comprometida de cada contrato y PPS el promedio simple.</dd>

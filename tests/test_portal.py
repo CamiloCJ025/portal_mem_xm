@@ -184,3 +184,23 @@ def test_embalses_por_agente_con_nombre_de_grupo_y_capacidad(base):
     assert "EPM" in ag and not any(n.endswith(" Gen") for n in ag)
     assert ag["EPM"]["capacidad"] == 30.0                    # 3e7 kWh = 30 GWh
     assert d["meta"]["embalses_sin_agente"] == ["EMBALSE NUEVO"]
+
+
+def test_puente_de_restricciones_sin_alivios_a_aliviadas(base):
+    d, _, sm = base
+    pu = d["restricciones"]["puente"]
+    assert "35d7ef" in sm.llamadas
+    assert pu["x"] == d["restricciones"]["x"]
+    c = pu["conceptos"]
+    assert c["DIRGT"]["n"] == "Ingreso regulado al grupo térmico (OPACGNI)"
+    i = pu["x"].index("oct-26")
+    assert c["DIRGT"]["v"][i] == pytest.approx(1e8 * 31 / 1e9, abs=0.01)          # última versión de cada día, en miles de millones
+    assert c["RENAL"]["v"][i] == pytest.approx(-4e7 * 31 / 1e9, abs=0.01)
+    esperado = pu["aliviadas"][i] - pu["sin_alivios"][i] - c["DIRGT"]["v"][i] - c["RENAL"]["v"][i]
+    assert pu["residuo"][i] == pytest.approx(esperado, abs=0.02)
+    j = pu["x"].index("mar-26")                                                     # SIMEM aún no publicaba: sin dato
+    assert c["DIRGT"]["v"][j] is None and pu["residuo"][j] is None
+
+
+def test_puente_vacio_si_simem_no_trae_columnas_conocidas():
+    assert A.puente_restricciones(fake_xm.pd.DataFrame({"x": [1]}), [], {}, {}, None) == {}
