@@ -386,7 +386,6 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
     e_ult = vol.iloc[-1] if len(vol) else None
     e_pct, e_fecha = (float(e_ult["pct"]), e_ult["Date"]) if e_ult is not None else (np.nan, pd.Timestamp(corte_d))
     vs = vol.set_index("Date")["pct"]
-    e_aa = vs.get(e_fecha - pd.DateOffset(years=1), np.nan)
     vm_ = vol[vol["Date"] <= pd.Timestamp(fin)]                       # embalse al cierre del mes del informe
     e_mf, e_mf_fecha = (float(vm_["pct"].iloc[-1]), vm_["Date"].iloc[-1]) if len(vm_) else (np.nan, pd.Timestamp(fin))
     e_mf_aa = vs.get(e_mf_fecha - pd.DateOffset(years=1), np.nan)
