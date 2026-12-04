@@ -704,7 +704,7 @@
     if (rt) {
       G.dibujar($("g-rest-tarifa"), { x: M(rt.x), dec: 1, suf: " $/kWh", series: [
         B("Restricciones aliviadas (RestAliv) por kWh", M(rt.aliviadas), C.azul),
-        B("Generación de seguridad por transporte (RestSinAliv) por kWh", M(rt.sin_alivio), C.claro),
+        B("Restricciones sin alivios (RestSinAliv) por kWh", M(rt.sin_alivio), C.claro),
         L("Precio de bolsa", M(rt.bolsa), C.navy, { grosor: 2.2 })] });
     } else G.vacio($("g-rest-tarifa"), "Este dato aparecerá con la próxima actualización.");
     const r = D.restricciones;
