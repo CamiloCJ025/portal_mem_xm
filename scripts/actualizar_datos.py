@@ -224,6 +224,23 @@ def puente_restricciones(df: pd.DataFrame, idx12: list, sin_alivios, aliviadas, 
             "aliviadas": [r(aliviadas.get(p, np.nan)) for p in idx12], "conceptos": conceptos, "residuo": res}
 
 
+# El mes cerrado es el último mes en que XM publicó completas todas estas series: si a una le falta un día, el informe
+# se queda en el mes anterior. Los precios de contratos no frenan el mes (XM los publica con huecos); se informan aparte.
+TX_CLAVE = ("CompBolsNaciEner", "CompBolsaNacMoneda", "DemaCome", "RestAliv")
+
+
+def mes_con_transacciones_completas(xm, fin: date, intentos: int = 3) -> date:
+    for _ in range(intentos):
+        mes = pd.Period(fin, "M")
+        a, b = mes.start_time.date(), mes.end_time.date()
+        faltan = [m for m in TX_CLAVE if xm.horaria(m, "Sistema", a, b)["Date"].nunique() < mes.days_in_month]
+        if not faltan:
+            return fin
+        log.info("%s incompleto en %s: el mes cerrado pasa al anterior", ", ".join(faltan), mes)
+        fin = (mes.start_time - pd.Timedelta(days=1)).date()
+    return fin
+
+
 class DatosIncompletos(RuntimeError):
     """Una serie clave llegó vacía: no se publica y se conserva el JSON anterior."""
 
@@ -250,6 +267,7 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
     if fin is None:
         corte_tx = xm.ultima_fecha("CompBolsNaciEner") or hoy - timedelta(days=40)
         fin = corte_tx if pd.Timestamp(corte_tx).is_month_end else (pd.Timestamp(corte_tx).replace(day=1) - timedelta(days=1)).date()
+        fin = mes_con_transacciones_completas(xm, fin)
     corte_tx = fin
     mf = pd.Period(fin, "M")
     CONTROL["mes_fin"], CONTROL["incompletos"] = mf, set()
@@ -790,7 +808,9 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
                            if hist_p else "Sin historia suficiente para comparar el mes"),
         "contratos_mercado": (f"Contratos regulados a {fnum(REG.get(mf, np.nan), 1)} $/kWh en {mtxt}, "
                               f"{fnum(abs(p_mes - REG.get(mf, np.nan)))} $/kWh {'por debajo' if p_mes >= REG.get(mf, np.nan) else 'por encima'} de bolsa"
-),
+                              if not pd.isna(REG.get(mf, np.nan)) else
+                              f"XM aún no publica completo el precio promedio de contratos de {mtxt}; el último mes con dato fue "
+                              f"{mes_c(REG.dropna().index.max()) if REG.notna().any() else 'sin dato'}"),
         "futuro": (f"En la publicación de SIMEM del {fwd_pub}, los contratos entre agentes con entrega de {fwd_rango} promedian "
                    f"{fnum(fwd12)} $/kWh, {signo(var_pct(fwd12, p_mes))} frente a la bolsa de {mtxt}"
                    if not math.isnan(fwd12) else "SIMEM no publicó 12 meses de contratos con entrega futura"),

@@ -238,3 +238,21 @@ def test_titulares_separados_por_banda(base):
     t = d["titulares"]
     assert "SIMEM" not in t["contratos_mercado"]                  # mes cerrado: solo contratos vigentes frente a bolsa
     assert "dic-26 a nov-27" in t["futuro"] and "frente a la bolsa de oct-26" in t["futuro"]
+
+
+# ---------------------------------------------------------------- mes cerrado = último mes con todas las transacciones clave completas
+def test_mes_cerrado_retrocede_si_una_transaccion_clave_esta_incompleta():
+    fake_xm.HUECOS["RestAliv"] = [date(2026, 10, 15)]
+    d = A.construir(fake_xm.FakeXM(), fake_xm.FakeSIMEM(), None)
+    assert d["meta"]["mes"] == "sep-26"
+    assert d["meta"]["corte_tx_iso"] == "2026-09-30"
+
+
+def test_titulares_sin_nd_cuando_falta_el_precio_de_contratos():
+    fake_xm.HUECOS["PrecPromContRegu"] = [date(2026, 10, 15)]
+    fake_xm.HUECOS["PrecPromContNoRegu"] = [date(2026, 10, 15)]
+    d = A.construir(fake_xm.FakeXM(), fake_xm.FakeSIMEM(), None)
+    assert d["meta"]["mes"] == "oct-26"                             # los precios de contratos no frenan el mes
+    for k, t in d["titulares"].items():
+        assert "n.d." not in t, (k, t)
+    assert "aún no publica completo" in d["titulares"]["contratos_mercado"]
