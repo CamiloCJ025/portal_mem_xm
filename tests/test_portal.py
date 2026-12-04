@@ -204,3 +204,30 @@ def test_puente_de_restricciones_sin_alivios_a_aliviadas(base):
 
 def test_puente_vacio_si_simem_no_trae_columnas_conocidas():
     assert A.puente_restricciones(fake_xm.pd.DataFrame({"x": [1]}), [], {}, {}, None) == {}
+
+
+# ---------------------------------------------------------------- coherencia de fechas por banda
+def test_estacionalidad_termina_en_el_mes_cerrado(base):
+    d, _, _ = base
+    e = d["estacionalidad"]
+    assert e["precio"]["actual"][9] is not None                  # oct-26
+    assert e["precio"]["actual"][10] is None and e["embalse"]["actual"][10] is None   # nov-26 va en la banda diaria
+
+
+def test_una_sola_ventana_diaria(base):
+    d, _, _ = base
+    assert len(d["termicas"]["x"]) == len(d["reciente"]["x"]) == len(d["pruebas"]["x"]) == A.DIAS_RECIENTES
+
+
+def test_titular_de_embalses_al_cierre_del_mes(base):
+    d, _, _ = base
+    assert "al cierre de oct-26" in d["titulares"]["embalses"]
+
+
+def test_meta_con_cortes_por_banda(base):
+    d, _, _ = base
+    m = d["meta"]
+    assert m["corte_diario_iso"] == "2026-11-30" and m["corte_tx_iso"] == "2026-10-31"
+    assert m["futuro"] == {"desde": "dic-26", "publicacion": "1 de diciembre de 2026"}
+    assert {k["horizonte"] for k in d["kpis"]} == {"mes", "futuro"}
+    assert [k["horizonte"] for k in d["kpis"]].count("futuro") == 1
