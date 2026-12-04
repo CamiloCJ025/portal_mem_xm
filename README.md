@@ -41,6 +41,6 @@ python -m http.server -d docs 8000                # ver el portal en http://loca
 ## Indicadores
 
 Mismas definiciones del informe mensual del MEM: precio de bolsa como promedio de los precios horarios, comparado con
-el precio de escasez de activación; embalses al cierre del mes del informe (y aparte, al último día publicado), con la condición del Estatuto de Riesgo de Desabastecimiento (SIMEM ebc2d1); cobertura de la
-demanda = 100% − compras en bolsa de comercializadores / demanda comercial; HHI y participación de los 3 mayores por
-grupo empresarial. Fuente: XM.
+el precio de escasez de activación; embalses al cierre del mes del informe (y aparte, al último día publicado), con la
+condición del Estatuto de Riesgo de Desabastecimiento (SIMEM ebc2d1); cobertura de la demanda = 100% − compras en bolsa
+de comercializadores / demanda comercial; HHI y participación de los 3 mayores por prefijo de código SIC. Fuente: XM.
