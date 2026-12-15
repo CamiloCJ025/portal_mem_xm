@@ -70,7 +70,7 @@ if len(met):
 # ---------------- SIMEM: catálogo
 cat = None
 try:
-    from pydatasimem import CatalogSIMEM
+    from pydataxm.pydatasimem import CatalogSIMEM
     for tipo in ("Datasets", "Variables"):
         try:
             c = CatalogSIMEM(tipo).get_data()
@@ -82,6 +82,13 @@ try:
 except Exception as e:
     log.info("pydatasimem no disponible: %s", e)
 
+if cat is None or not len(cat):            # respaldo: catálogo (e007fb) e inventario de variables (a5a6c4) directo de la API
+    for ds, nom in (("e007fb", "datasets"), ("a5a6c4", "variables")):
+        d = get_simem(ds, date(2000, 1, 1), HOY)
+        recs = ((d.get("result") or {}).get("records") or []) if isinstance(d, dict) else []
+        c = pd.DataFrame(recs); c.to_csv(OUT / f"simem_catalogo_{nom}.csv", index=False)
+        log.info("SIMEM %s directo: %d filas; %s", ds, len(c), list(c.columns))
+        if nom == "datasets": cat = c
 ids = []
 if cat is not None and len(cat):
     col = next((c for c in cat.columns if c.lower() in ("idconjuntodatos", "datasetid", "id", "codigo", "idconjunto", "codigoconjuntodatos")), cat.columns[0])
