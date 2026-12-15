@@ -201,13 +201,15 @@ def corto_plazo(balance: pd.DataFrame, embalse: pd.DataFrame) -> dict:
     if len(b):
         b = b[b.get("AreaOperativa", SIN) == SIN].assign(FH=pd.to_datetime(b["FechaHora"]), v=_num(b, "Valor"))
         b["dia"] = b["FH"].dt.normalize()
-        dias = sorted(b["dia"].unique())
+        horas = b.groupby("dia")["FH"].nunique()
+        dias = sorted(horas[horas == 24].index)                 # solo días con las 24 horas: el primero de la corrida suele venir parcial
         casos = {}
         for c, g in b.groupby("NombreCaso"):
             gen = g[g["CodigoVariable"] == "GeneracionProyectada"]
             tec = gen.groupby(["TipoGeneracion", "dia"])["v"].sum().unstack(0).reindex(dias) * GWH
             casos[str(c)] = {
-                "demanda": [_r(x, 1) for x in (g[g["CodigoVariable"] == "Demanda"].groupby("dia")["v"].sum().reindex(dias) * GWH)],
+                # la demanda de este conjunto viene en MWh (la generación en kWh): ~10.000 MWh por hora para el SIN
+                "demanda": [_r(x, 1) for x in (g[g["CodigoVariable"] == "Demanda"].groupby("dia")["v"].sum().reindex(dias) * 1e-3)],
                 "deficit": [_r(x, 3) for x in (g[g["CodigoVariable"] == "Deficit"].groupby("dia")["v"].sum().reindex(dias) * GWH)],
                 "generacion": {str(t): [_r(x, 1) for x in tec[t]] for t in tec.columns},
             }

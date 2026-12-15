@@ -102,6 +102,14 @@
       ["Demanda del SIN", de("operativa", "demanda")], ["Precio de bolsa y generación", D.meta.corte_diario_iso],
       ["Compras y ventas en bolsa", D.bolsa_dia && ult(D.bolsa_dia.x)], ["Costo de restricciones", de("comercial", "restricciones")]].filter(([, f]) => f);
   }
+  function embCP() {   // rango de los escenarios del CND para el último día de su proyección de corto plazo
+    const E = ((D.proyecciones || {}).corto || {}).embalse;
+    if (!E || !E.x || !E.x.length) return null;
+    const v = Object.values(E.casos).map((c) => c[c.length - 1]).filter(hay);
+    if (!v.length) return null;
+    const lo = Math.min(...v), hi = Math.max(...v);
+    return { f: E.x[E.x.length - 1], txt: lo === hi ? G.fmt(lo, 1) : `${G.fmt(lo, 1)} a ${G.fmt(hi, 1)}` };
+  }
   function rangoDiario() {
     const f = fechasDiarias().map(([, x]) => x).sort();
     if (!f.length) return D.meta.corte_diario;
@@ -134,7 +142,8 @@
         kCob && ["Cobertura de la demanda comercial", kCob.valor, "%"]]),
       col("#futuro", "Proyecciones", fut.desde ? `Entregas desde ${fut.desde}` : "Sin publicación de SIMEM", [
         kFwd && kFwd.valor !== "n.d." && ["Contratos entre agentes, 12 meses", kFwd.valor, "$/kWh"],
-        kFwd && kFwd.valor !== "n.d." && ["Frente a la bolsa del mes cerrado", kFwd.variacion.split(" ")[0], ""]]),
+        kFwd && kFwd.valor !== "n.d." && ["Frente a la bolsa del mes cerrado", kFwd.variacion.split(" ")[0], ""],
+        embCP() && [`Embalses proyectados por el CND al ${diaCorto(embCP().f).replace(/ de \d{4}$/, "")}`, embCP().txt, "%"]]),
     ].join("");
     const fd = fechasDiarias();
     if (fd.length) {
@@ -649,7 +658,7 @@
     const c = D.comparativo || {};
     const op = comparativo("comparativo-op", c.operativa), co = comparativo("comparativo-com", c.comercial);
     const busca = (r, k) => r && r.filas.find((f) => f.k === k);
-    const contra = { d1: S.comparar === "fecha" ? "el día anterior" : "una semana antes", m1: "el mes anterior", a1: "el año anterior" };
+    const contra = { d1: S.comparar === "fecha" ? "al día anterior" : "a una semana antes", m1: "al mes anterior", a1: "al año anterior" };
     // "subió 3,2% frente al día anterior y 8,1% frente al año anterior"; sin cambio cuando la variación redondeada es cero
     const cambio = (r, f, refs) => {
       const p = refs.map((k) => [k, r.vari(f, f[S.comparar][k])]).filter(([, v]) => hay(v));
@@ -657,7 +666,7 @@
       return p.map(([k, v], i) => {
         const t = r.txtVar(f, Math.abs(v)).replace("+", "");
         const verbo = Math.abs(v) < 0.05 ? "no cambió" : v > 0 ? "subió" : "bajó";
-        return (i ? (verbo === "no cambió" ? "no cambió frente a " : `${verbo} ${t} frente a `) : (verbo === "no cambió" ? "no cambió frente a " : `${verbo} ${t} frente a `)) + contra[k];
+        return (i ? (verbo === "no cambió" ? "no cambió frente " : `${verbo} ${t} frente `) : (verbo === "no cambió" ? "no cambió frente " : `${verbo} ${t} frente `)) + contra[k];
       }).join(" y ");
     };
     const fd = busca(op, "demanda"), fe = busca(op, "embalse"), fp = busca(co, "precio");
@@ -691,7 +700,7 @@
       $("cap-t-dna").textContent = `Eventos de demanda no atendida del ${diaLargo(dn.ultimo)}`;
     } else { G.vacio($("g-o-dna"), "Este dato aparecerá con la próxima actualización."); G.vacio($("t-dna")); }
     const partes = [];
-    if (cm && cm.ultimo_despacho) { const hv = (cm.horas_ultimo || []).filter(hay); if (hv.length) partes.push(`El despacho programado para el ${diaLargo(cm.ultimo_despacho)} tiene un costo marginal promedio de ${G.fmt(hv.reduce((a, b) => a + b, 0) / hv.length, 1)} $/kWh, entre ${G.fmt(Math.min(...hv), 1)} y ${G.fmt(Math.max(...hv), 1)} según la hora`); }
+    if (cm && cm.ultimo_despacho) { const hv = (cm.horas_ultimo || []).filter(hay); if (hv.length) partes.push(`El despacho económico del ${diaLargo(cm.ultimo_despacho)} tiene un costo marginal promedio de ${G.fmt(hv.reduce((a, b) => a + b, 0) / hv.length, 1)} $/kWh, entre ${G.fmt(Math.min(...hv), 1)} y ${G.fmt(Math.max(...hv), 1)} según la hora`); }
     if (it && it.ultimo) { const i = it.x.indexOf(it.ultimo); partes.push(`el ${diaLargo(it.ultimo)} se exportaron ${G.fmt(it.expo[i] || 0, 2)} GWh a Ecuador y se importaron ${G.fmt(it.impo[i] || 0, 2)} GWh`); }
     if (dn && dn.ultimo) { const tot = (dn.eventos_ultimo || []).reduce((a, e) => a + (e.mwh || 0), 0); partes.push(`el último día con eventos de demanda no atendida fue el ${diaLargo(dn.ultimo)}, con ${G.fmt(tot, 1)} MWh en sus ${dn.eventos_ultimo.length} eventos de mayor energía`); }
     $("hallazgo-operacion").textContent = partes.length ? partes.join("; ").replace(/^./, (c) => c.toUpperCase()) + "." : "";
