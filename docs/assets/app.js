@@ -48,6 +48,13 @@
     return r;
   };
   const finMes = () => (D && D.meta.corte_tx_iso) || undefined;
+  // diarios de la banda del mes cerrado: llegan hasta el último día publicado y la línea vertical marca el cierre del mes
+  const conCierre = (o, claves) => {
+    const r = corteDiario(o, claves);
+    let i = -1; r.x.forEach((f, k) => { if (f <= finMes()) i = k; });
+    r.marca = i >= 0 && i < r.x.length - 1 ? i : undefined;
+    return r;
+  };
 
   // ---------------- textos fijos
   function indicador(k) {
@@ -75,7 +82,8 @@
       "Cada gráfico muestra el último día que XM ha publicado para esa variable." : "";
     $("fecha-mes").textContent = mesLargo(m.corte_tx_iso);
     $("alcance-mes").textContent = `Últimos ${S.periodo} meses, de ${mesCortoLargo(xm[0])} a ${mesCortoLargo(xm[xm.length - 1])}, ` +
-      `frente a los mismos meses del año anterior. Los gráficos diarios de esta banda terminan el ${m.corte_tx}.`;
+      `frente a los mismos meses del año anterior. Los gráficos diarios de esta banda siguen hasta el último día publicado; ` +
+      `la línea vertical marca el cierre del ${m.corte_tx}.`;
     const f = m.futuro || (D.sicep && D.sicep.x ? { desde: D.sicep.x[0], publicacion: D.sicep.publicacion } : {});
     $("fecha-futuro").textContent = f.desde ? `Desde ${mesCortoLargo(f.desde)}` : "Sin publicación de SIMEM";
     $("alcance-futuro").textContent = f.publicacion ? `Publicación de SIMEM del ${f.publicacion}; horizonte de ${S.hsicep} meses de entrega.` : "";
@@ -122,7 +130,12 @@
     $("cap-est-precio").textContent = `Precio de bolsa por mes: ${D.estacionalidad.anio} frente a los ${m.anios_historia} años anteriores ($/kWh)`;
     $("cap-est-embalse").textContent = `Volumen útil al cierre de cada mes: ${D.estacionalidad.anio} frente a los ${m.anios_historia} años anteriores (%)`;
     const inc = m.incompletos || [], sinAg = m.embalses_sin_agente || [];
-    $("incompletos").innerHTML = (inc.length
+    const rev = m.mes_sostenido ? (m.revision_tx || []).filter((x) => x.mes === m.mes) : [];
+    $("incompletos").innerHTML = (rev.length
+      ? `XM volvió a publicar con días faltantes el mes de ${esc(m.mes)}, que ya se había mostrado cerrado; la página lo mantiene ` +
+        "y deja sin dato mensual las series afectadas hasta que XM las complete: " +
+        rev.map((x) => `${esc(x.metrica)} (${x.fechas_faltantes.length <= 6 ? x.fechas_faltantes.map((f) => esc(diaLargo(f))).join(", ") : x.fechas_faltantes.length + " días"})`).join("; ") + ". "
+      : "") + (inc.length
       ? "Meses cerrados que llegaron con días faltantes en la respuesta de XM y que por eso se muestran sin dato: " +
         inc.map((x) => `${esc(x.metrica)}, ${esc(x.mes)} (${x.dias} de ${x.dias_mes} días)`).join("; ") + "."
       : "En esta actualización llegaron completos todos los meses cerrados que se muestran.") +
@@ -618,8 +631,8 @@
 
     // portada: embalses y precio de bolsa en el mismo eje de tiempo
     const emTodo = corteDiario(D.embalses, ["actual", "anterior"]);
-    const em = corteDiario(D.embalses, ["actual", "anterior"], finMes());
-    const pd = corteDiario(D.precio.diario, ["bolsa", "max_h"], finMes());
+    const em = conCierre(D.embalses, ["actual", "anterior"]);
+    const pd = conCierre(D.precio.diario, ["bolsa", "max_h"]);
     const pDia = Object.fromEntries(D.precio.diario.x.map((f, i) => [f, D.precio.diario.bolsa[i]]));
     let iCierre = -1; emTodo.x.forEach((f, i) => { if (f <= finMes()) iCierre = i; });
     $("cap-hidro-precio").textContent = `Nivel de los embalses del SIN y precio de bolsa diario, hasta el ${D.meta.corte_diario}; la línea marca el cierre de ${D.meta.mes}`;
@@ -628,9 +641,9 @@
       L("Precio de bolsa ($/kWh, eje derecho)", emTodo.x.map((f) => pDia[f] ?? null), C.navy, { eje: 2, grosor: 2 })] });
 
     const escasez = D.escasez || { nombres: {}, diario: {} };
-    const escD = corteDiario(Object.assign({ x: D.precio.diario.x }, escasez.diario), Object.keys(escasez.nombres), finMes());
+    const escD = corteDiario(Object.assign({ x: D.precio.diario.x }, escasez.diario), Object.keys(escasez.nombres));
     const cv = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-    G.dibujar($("g-precio-diario"), { x: pd.x, fechas: true, cero: false, dec: 1, suf: " $/kWh", series: [
+    G.dibujar($("g-precio-diario"), { x: pd.x, fechas: true, marca: pd.marca, cero: false, dec: 1, suf: " $/kWh", series: [
       L("Precio de bolsa", pd.bolsa, C.azul, { grosor: 2.2 }), L("Máximo horario", pd.max_h, C.claro, { grosor: 1 }),
       ...Object.entries(escasez.nombres).map(([m, n]) => L(n, escD[m], cv(ESC_COLOR[m] || "--gris-suave"), { dash: ESC_DASH[m] || true, grosor: 1.5 }))] });
     const pm = D.precio.mensual;
@@ -646,7 +659,7 @@
     G.dibujar($("g-contratos"), { x: M(cm.x), cero: false, dec: 1, suf: " $/kWh", series: [
       L("Bolsa", M(cm.bolsa), C.azul, { grosor: 2.4 }), L("Contratos regulados", M(cm.regulado), C.navy), L("Contratos no regulados", M(cm.no_regulado), C.celeste)] });
 
-    G.dibujar($("g-embalse"), { x: em.x, fechas: true, dec: 1, suf: "%", series: [
+    G.dibujar($("g-embalse"), { x: em.x, fechas: true, marca: em.marca, dec: 1, suf: "%", series: [
       A("Volumen útil", em.actual, C.azul, { grosor: 2 }), L("Un año antes", em.anterior, C.navy, { dash: true, grosor: 1.3 })] });
     G.horizontal($("g-embalse-agentes"), D.embalses.agentes.map((a) => ({ nombre: a.agente, valor: a.pct, color: C.celeste,
       texto: `${G.fmt(a.pct, 1)}% de ${G.fmt(a.capacidad, 0)} GWh` })), { max: 100, dec: 1, suf: "%" });
@@ -657,8 +670,8 @@
     const dr = D.demanda_real;
     if (dr) {
       if (S.vistadem === "diaria") {
-        const dd = corteDiario({ x: dr.diario.x, v: dr.diario.v }, ["v"], finMes());
-        G.dibujar($("g-demanda-real"), { x: dd.x, fechas: true, cero: false, dec: 1, suf: " GWh", series: [L("Demanda real diaria", dd.v, C.azul, { grosor: 1.8 })] });
+        const dd = conCierre({ x: dr.diario.x, v: dr.diario.v }, ["v"]);
+        G.dibujar($("g-demanda-real"), { x: dd.x, fechas: true, marca: dd.marca, cero: false, dec: 1, suf: " GWh", series: [L("Demanda real diaria", dd.v, C.azul, { grosor: 1.8 })] });
       } else {
         G.dibujar($("g-demanda-real"), { x: M(dr.x), apiladas: true, dec: 0, suf: " GWh", series: [
           B("Mercado regulado", M(dr.regulada), C.azul), B("Mercado no regulado", M(dr.no_regulada), C.celeste),
@@ -731,11 +744,11 @@
 
     const rd = D.rest_diario;
     if (rd) {
-      const c2 = corteDiario(rd, ["ppp", "costo_unitario"], finMes());
+      const c2 = conCierre(rd, ["ppp", "costo_unitario"]);
       const sinRest = c2.x.filter((f, i) => !hay(c2.costo_unitario[i]) && hay(c2.ppp[i]));
       $("cap-rest-diario").textContent = "Precio de bolsa nacional ponderado y costo unitario de restricciones, diario ($/kWh)" +
         (sinRest.length ? `. Días sin RestAliv publicado por XM: ${sinRest.slice(-6).map((f) => diaLargo(f).replace(/ de \d{4}$/, "")).join(", ")}` : "");
-      G.dibujar($("g-rest-diario"), { x: c2.x, fechas: true, dec: 1, suf: " $/kWh", dec2: 1, suf2: " $/kWh", series: [
+      G.dibujar($("g-rest-diario"), { x: c2.x, fechas: true, marca: c2.marca, dec: 1, suf: " $/kWh", dec2: 1, suf2: " $/kWh", series: [
         L("Precio de bolsa nacional ponderado (PPP)", c2.ppp, C.navy, { grosor: 1.8 }),
         L("Costo unitario de restricciones (eje derecho)", c2.costo_unitario, C.rojo, { eje: 2, grosor: 1.8 })] });
     } else G.vacio($("g-rest-diario"), "Este dato aparecerá con la próxima actualización.");
