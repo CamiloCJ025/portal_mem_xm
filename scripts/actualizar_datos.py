@@ -18,6 +18,7 @@ import json
 import logging
 import math
 import re
+import time
 import unicodedata
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -121,6 +122,7 @@ def serie(s: pd.Series, idx, dec=2):
 
 
 CONTROL = {"mes_fin": None, "incompletos": set()}   # meses cerrados con días faltantes en la publicación de XM
+REINTENTOS_MES, ESPERA_REINTENTO = 2, 20             # nuevas consultas de un mes que llega con días faltantes (segundos entre ellas)
 
 
 def meses_completos(df: pd.DataFrame) -> set:
@@ -230,16 +232,43 @@ def puente_restricciones(df: pd.DataFrame, idx12: list, sin_alivios, aliviadas, 
 TX_CLAVE = ("CompBolsNaciEner", "CompBolsaNacMoneda", "DemaCome", "RestAliv")
 
 
-def mes_con_transacciones_completas(xm, fin: date, intentos: int = 3) -> date:
+def dias_faltantes(xm, metrica: str, mes: pd.Period) -> list[str]:
+    """Fechas del mes que no llegan en la respuesta de Sinergox. Un mes incompleto se vuelve a consultar
+    (Sinergox a veces responde un mes a medias sin dar error) antes de darlo por incompleto."""
+    a, b = mes.start_time.date(), mes.end_time.date()
+    todos = pd.date_range(mes.start_time, mes.end_time.normalize(), freq="D")
+    faltan = []
+    for intento in range(REINTENTOS_MES + 1):
+        if intento:
+            time.sleep(ESPERA_REINTENTO)
+        hay = set(xm.horaria(metrica, "Sistema", a, b)["Date"].dt.normalize())
+        faltan = [d.strftime("%Y-%m-%d") for d in todos if d not in hay]
+        if not faltan or len(faltan) > 7:       # más de una semana sin publicar: el mes aún no está liquidado, no se reintenta
+            break
+    return faltan
+
+
+def mes_con_transacciones_completas(xm, fin: date, intentos: int = 3) -> tuple[date, dict]:
+    """Último mes con las transacciones clave completas y, por mes revisado, las fechas que faltaron en cada serie."""
+    revision = {}
     for _ in range(intentos):
         mes = pd.Period(fin, "M")
-        a, b = mes.start_time.date(), mes.end_time.date()
-        faltan = [m for m in TX_CLAVE if xm.horaria(m, "Sistema", a, b)["Date"].nunique() < mes.days_in_month]
+        faltan = {m: f for m in TX_CLAVE if (f := dias_faltantes(xm, m, mes))}
         if not faltan:
-            return fin
-        log.info("%s incompleto en %s: el mes cerrado pasa al anterior", ", ".join(faltan), mes)
+            return fin, revision
+        revision[mes] = faltan
+        log.info("%s incompleto en %s (%s): el mes cerrado pasa al anterior", ", ".join(faltan), mes,
+                 "; ".join(f"{m}: {', '.join(f) if len(f) <= 6 else f'{len(f)} días'}" for m, f in faltan.items()))
         fin = (mes.start_time - pd.Timedelta(days=1)).date()
-    return fin
+    return fin, revision
+
+
+def piso_publicado(ruta: Path) -> date | None:
+    """Mes cerrado del JSON publicado: la página no vuelve a un mes anterior al que ya mostró."""
+    try:
+        return date.fromisoformat(json.loads(ruta.read_text(encoding="utf-8"))["meta"]["corte_tx_iso"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
 
 
 class DatosIncompletos(RuntimeError):
@@ -262,13 +291,20 @@ def validar(d: dict) -> None:
 
 
 # ---------------------------------------------------------------------- proceso
-def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
+def construir(xm: XM, sm: SIMEM, fin: date | None, piso: date | None = None) -> dict:
+    """fin: último día del periodo (None = automático). piso: mes cerrado ya publicado; el automático no baja de él."""
     hoy = date.today()
     corte_d = xm.ultima_fecha("PrecBolsNaci") or hoy - timedelta(days=1)
+    revision, sostenido = {}, False
     if fin is None:
         corte_tx = xm.ultima_fecha("CompBolsNaciEner") or hoy - timedelta(days=40)
         fin = corte_tx if pd.Timestamp(corte_tx).is_month_end else (pd.Timestamp(corte_tx).replace(day=1) - timedelta(days=1)).date()
-        fin = mes_con_transacciones_completas(xm, fin)
+        fin, revision = mes_con_transacciones_completas(xm, fin)
+        if piso is not None and pd.Period(piso, "M") > pd.Period(fin, "M") and piso <= corte_d:
+            # XM volvió a publicar incompleto un mes que ya se mostró cerrado (p. ej., mientras carga una reliquidación):
+            # se sostiene ese mes y las series afectadas quedan sin dato mensual, con el aviso de las fechas que faltan
+            log.info("Se sostiene el mes cerrado publicado (%s) en lugar de volver a %s", pd.Period(piso, "M"), pd.Period(fin, "M"))
+            fin, sostenido = pd.Period(piso, "M").end_time.date(), True
     corte_tx = fin
     mf = pd.Period(fin, "M")
     CONTROL["mes_fin"], CONTROL["incompletos"] = mf, set()
@@ -286,18 +322,18 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
     med = xm.diaria("AporEnerMediHist", "Sistema", ext, corte_d)
     dem = xm.diaria("DemaSIN", "Sistema", ext, corte_d)
     gen = xm.horaria("Gene", "Sistema", ext, corte_d)
-    dcom = xm.horaria("DemaCome", "Sistema", ext, fin)
+    dcom = xm.horaria("DemaCome", "Sistema", ext, corte_d)      # hasta el último día publicado: alimenta también el costo unitario diario
     cbs = xm.horaria("CompBolsNaciEner", "Sistema", ext, fin)
     cbc = xm.horaria("CompBolsaNacMoneda", "Sistema", ini, fin)
     reg = xm.horaria("PrecPromContRegu", "Sistema", ext, fin, "mean")
     noreg = xm.horaria("PrecPromContNoRegu", "Sistema", ext, fin, "mean")
-    cargos = {k: xm.horaria(m, "Sistema", ext, fin) for k, m in
+    cargos = {k: xm.horaria(m, "Sistema", ext, corte_d if k == "rest" else fin) for k, m in
               (("rest", "RestAliv"), ("desv", "DesvMoneda"), ("agc", "RespComerAGC"))}
     upme = {e: xm.mensual(f"EscDemUPME{e}", "Sistema", ext, (mf + MESES_FORWARD).end_time.date()) for e in ("Bajo", "Medio", "Alto")}
     esc_todos = {m: xm.diaria(m, "Sistema", ext, corte_d) for m in ESCASEZ}
     esc = esc_todos["PrecEscaAct"]                                   # referencia: precio de escasez de activación
     rsa = xm.horaria("RestSinAliv", "Sistema", ext, fin)
-    dreal = {k: xm.horaria(m, "Sistema", ext, fin) for k, m in (("total", "DemaReal"), ("reg", "DemaRealReg"), ("noreg", "DemaRealNoReg"))}
+    dreal = {k: xm.horaria(m, "Sistema", ext, corte_d) for k, m in (("total", "DemaReal"), ("reg", "DemaRealReg"), ("noreg", "DemaRealNoReg"))}
 
     log.info("Listados, agentes y recursos…")
     agentes, recursos = xm.listado("ListadoAgentes"), xm.listado("ListadoRecursos")
@@ -911,6 +947,8 @@ def construir(xm: XM, sm: SIMEM, fin: date | None) -> dict:
                  "futuro": {"desde": fwd_rango.split(" a ")[0] if fwd_rango else None, "publicacion": fwd_pub},
                  "periodo": f"{mes_l(meses[0])} a {mes_l(mf)}",
                  "incompletos": [{"metrica": m, "mes": mes_c(p), "dias": d, "dias_mes": t} for m, p, d, t in sorted(CONTROL["incompletos"])],
+                 "mes_sostenido": sostenido,
+                 "revision_tx": [{"mes": mes_c(p), "metrica": m, "fechas_faltantes": f} for p, ff in sorted(revision.items()) for m, f in ff.items()],
                  "fallas": list(getattr(xm, "fallas", [])) + list(getattr(sm, "fallas", [])),
                  "embalses_sin_agente": emb_sin_agente, "anios_historia": ANIOS_HISTORIA},
         "ultimo_dia": ultimo,
@@ -974,7 +1012,7 @@ def main():
     ap.add_argument("--fin", type=date.fromisoformat, help="último día del periodo (por defecto, último mes completo publicado)")
     a = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", datefmt="%H:%M:%S")
-    datos = construir(XM(), SIMEM(), a.fin)
+    datos = construir(XM(), SIMEM(), a.fin, piso=None if a.fin else piso_publicado(SALIDA / "mem.json"))
     validar(datos)                     # si falta una serie clave, la tarea falla y queda publicado el JSON anterior
     SALIDA.mkdir(parents=True, exist_ok=True)
     (SALIDA / "mem.json").write_text(json.dumps(datos, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")

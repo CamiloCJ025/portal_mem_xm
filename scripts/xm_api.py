@@ -7,10 +7,14 @@ pydataxm.ReadDB). SIMEM: GET https://www.simem.co/backend-files/api/PublicData?s
 """
 from __future__ import annotations
 
+import gzip
+import json
 import logging
+import os
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
+from pathlib import Path
 
 import pandas as pd
 import requests
@@ -29,6 +33,7 @@ def _vacio(*cols):
 
 RUTAS = {"hourly": "HourlyEntities", "daily": "DailyEntities", "monthly": "MonthlyEntities"}
 HORAS = [f"Values_Hour{h:02d}" for h in range(1, 25)]
+MESES_SIN_CACHE = 4      # los últimos meses no se guardan: XM los reliquida y puede cambiarlos
 
 
 def tramos(ini: date, fin: date, paso: int = 1) -> list[tuple[date, date]]:
@@ -42,8 +47,12 @@ def tramos(ini: date, fin: date, paso: int = 1) -> list[tuple[date, date]]:
 
 
 class XM:
-    def __init__(self, hilos: int = 6):
+    def __init__(self, hilos: int = 6, cache: str | os.PathLike | None = None):
+        """cache: carpeta para guardar los tramos antiguos y completos de la entidad Sistema (por defecto, $XM_CACHE).
+        Evita volver a descargar cada día los 5 años de historia, que es donde Sinergox más se demora."""
         self.hilos = hilos
+        cache = cache if cache is not None else os.environ.get("XM_CACHE")
+        self.cache = Path(cache) if cache else None
         self.fallas: list[dict] = []          # consultas sin respuesta tras los reintentos (no son vacíos de XM)
         self.s = requests.Session()
         self.s.headers.update({"Content-Type": "application/json", "Accept": "application/json"})
@@ -62,9 +71,28 @@ class XM:
                             "desde": cuerpo.get("StartDate"), "hasta": cuerpo.get("EndDate")})
         return {}
 
+    def _archivo(self, ruta, metrica, entidad, a: date, b: date) -> Path | None:
+        """Archivo de caché del tramo, solo para la entidad Sistema y meses ya estables."""
+        if self.cache is None or entidad != "Sistema" or ruta not in ("hourly", "daily"):
+            return None
+        limite = (pd.Timestamp(date.today()).to_period("M") - MESES_SIN_CACHE).start_time.date()
+        return self.cache / f"{ruta}_{metrica}_{a}_{b}.json.gz" if b < limite else None
+
     def tramo(self, ruta: str, metrica: str, entidad: str, a: date, b: date) -> pd.DataFrame:
         """Respuesta cruda de un tramo, aplanada como pydataxm (columnas Values_*, Value, Name, Date)."""
-        d = self._post(ruta, {"MetricId": metrica, "StartDate": str(a), "EndDate": str(b), "Entity": entidad, "Filter": []})
+        arch = self._archivo(ruta, metrica, entidad, a, b)
+        d = None
+        if arch is not None and arch.exists():
+            try:
+                d = json.loads(gzip.decompress(arch.read_bytes()))
+            except (OSError, ValueError):
+                d = None
+        if d is None:
+            d = self._post(ruta, {"MetricId": metrica, "StartDate": str(a), "EndDate": str(b), "Entity": entidad, "Filter": []})
+            fechas = {str(i.get("Date"))[:10] for i in d.get("Items") or []}
+            if arch is not None and len(fechas) == (b - a).days + 1:        # solo respuestas con todos los días del tramo
+                arch.parent.mkdir(parents=True, exist_ok=True)
+                arch.write_bytes(gzip.compress(json.dumps(d).encode("utf-8")))
         items = d.get("Items") or []
         if not items:
             return pd.DataFrame()

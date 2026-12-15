@@ -28,7 +28,8 @@ def construir(**kw):
 
 
 @pytest.fixture(autouse=True)
-def limpio():
+def limpio(monkeypatch):
+    monkeypatch.setattr(A, "ESPERA_REINTENTO", 0)
     fake_xm.reiniciar()
     yield
     fake_xm.reiniciar()
@@ -302,3 +303,63 @@ def test_titular_upme_con_los_proximos_12_meses(base):
     d, _, _ = base
     t = d["titulares"]["upme"]
     assert "próximos 12 meses (nov-26 a oct-27)" in t and "TWh" in t
+
+
+# ---------------------------------------------------------------- mes cerrado estable y series diarias al día
+def test_mes_cerrado_no_retrocede_por_debajo_del_publicado():
+    fake_xm.HUECOS["CompBolsNaciEner"] = [date(2026, 10, 15)]
+    d = A.construir(fake_xm.FakeXM(), fake_xm.FakeSIMEM(), None, piso=date(2026, 10, 31))
+    assert d["meta"]["mes"] == "oct-26" and d["meta"]["mes_sostenido"] is True
+    assert {"mes": "oct-26", "metrica": "CompBolsNaciEner", "fechas_faltantes": ["2026-10-15"]} in d["meta"]["revision_tx"]
+    assert d["titulares"]["bolsa"].startswith("XM aún no publica")          # la serie afectada queda sin dato, con aviso
+    A.validar(d)
+
+
+def test_piso_no_frena_un_mes_mas_reciente_completo():
+    d = A.construir(fake_xm.FakeXM(), fake_xm.FakeSIMEM(), None, piso=date(2026, 9, 30))
+    assert d["meta"]["mes"] == "oct-26" and d["meta"]["mes_sostenido"] is False
+
+
+def test_mes_incompleto_se_vuelve_a_consultar_antes_de_retroceder():
+    class Intermitente(fake_xm.FakeXM):          # la primera respuesta de octubre llega a medias, la segunda completa
+        n = 0
+        def horaria(self, metrica, entidad, ini, fin, agregacion="sum"):
+            out = super().horaria(metrica, entidad, ini, fin, agregacion)
+            if metrica == "CompBolsNaciEner" and entidad == "Sistema" and ini == date(2026, 10, 1) and Intermitente.n == 0:
+                Intermitente.n += 1
+                return out[out["Date"] != "2026-10-20"]
+            return out
+    d = A.construir(Intermitente(), fake_xm.FakeSIMEM(), None)
+    assert d["meta"]["mes"] == "oct-26" and d["meta"]["revision_tx"] == []
+
+
+def test_demanda_real_diaria_llega_al_ultimo_dia_publicado(base):
+    d, _, _ = base
+    assert d["demanda_real"]["diario"]["x"][-1] == d["meta"]["corte_diario_iso"]
+
+
+def test_piso_publicado_lee_el_json_anterior(tmp_path):
+    f = tmp_path / "mem.json"
+    assert A.piso_publicado(f) is None
+    f.write_text(json.dumps({"meta": {"corte_tx_iso": "2026-11-30"}}), encoding="utf-8")
+    assert A.piso_publicado(f) == date(2026, 11, 30)
+
+
+def test_cache_guarda_solo_tramos_antiguos_y_completos_de_sistema(monkeypatch, tmp_path):
+    llamadas = []
+    def post(self, ruta, cuerpo):
+        llamadas.append(cuerpo["StartDate"])
+        a, b = date.fromisoformat(cuerpo["StartDate"]), date.fromisoformat(cuerpo["EndDate"])
+        dias = [a + xm_api.timedelta(days=i) for i in range((b - a).days + 1)]
+        if a.year == 2020 and a.month == 2:
+            dias = dias[:-1]                                     # respuesta incompleta: no se guarda
+        return {"Items": [{"Date": str(d), "HourlyEntities": [{"Values": {"code": "Sistema", "Hour01": "1"}}]} for d in dias]}
+    monkeypatch.setattr(xm_api.XM, "_post", post)
+    xm = xm_api.XM(hilos=1, cache=tmp_path)
+    for _ in range(2):
+        xm.horaria("PrecBolsNaci", "Sistema", date(2020, 1, 1), date(2020, 2, 29))
+    assert llamadas.count("2020-01-01") == 1 and llamadas.count("2020-02-01") == 2
+    hoy = date.today().replace(day=1)
+    xm.horaria("PrecBolsNaci", "Sistema", hoy, hoy)
+    xm.horaria("PrecBolsNaci", "Recurso", date(2020, 1, 1), date(2020, 1, 31))
+    assert len(list(tmp_path.iterdir())) == 1                    # ni el mes en curso ni otras entidades

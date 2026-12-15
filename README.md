@@ -25,11 +25,11 @@ repositorios públicos. No depende de ningún equipo ni servidor propio.
 | `scripts/actualizar_datos.py` | Descarga, calcula los indicadores y escribe `docs/data/mem.json` |
 | `docs/index.html`, `docs/assets/` | Portal: estructura, estilos, gráficos y carga de datos |
 | `tests/` | Pruebas de los cálculos con datos sintéticos (sin conexión a XM): `python -m pytest tests` |
-| `.github/workflows/actualizar.yml` | Tarea programada: corre las pruebas, actualiza los datos y publica el sitio. Si falta una serie clave, no publica y queda el JSON anterior |
+| `.github/workflows/actualizar.yml` | Tarea programada: corre las pruebas, actualiza los datos y publica el sitio. Si falta una serie clave, no publica y queda el JSON anterior. Guarda en caché de Actions los meses antiguos de Sinergox para no descargarlos cada día |
 
 ## Actualizar a mano
 
-En GitHub: **Actions → Actualizar portal del MEM → Run workflow**. En local:
+En GitHub: **Actions → Actualizar portal del MEM → Run workflow**. El campo opcional *fin* (AAAA-MM-DD) fija el mes cerrado a mano. En local:
 
 ```bash
 pip install -r requirements.txt
@@ -44,3 +44,11 @@ Mismas definiciones del informe mensual del MEM: precio de bolsa como promedio d
 el precio de escasez de activación; embalses al cierre del mes del informe (y aparte, al último día publicado), con la
 condición del Estatuto de Riesgo de Desabastecimiento (SIMEM ebc2d1); cobertura de la demanda = 100% − compras en bolsa
 de comercializadores / demanda comercial; HHI y participación de los 3 mayores por prefijo de código SIC. Fuente: XM.
+
+## Mes cerrado
+
+El mes cerrado es el último mes con `CompBolsNaciEner`, `CompBolsaNacMoneda`, `DemaCome` y `RestAliv` completos en Sinergox.
+Un mes incompleto se vuelve a consultar dos veces antes de descartarlo, y las fechas que faltan quedan en `meta.revision_tx`.
+La página no vuelve a un mes anterior al que ya publicó: si XM vuelve a publicar con días faltantes un mes ya mostrado
+(por ejemplo, mientras carga una reliquidación), ese mes se mantiene (`meta.mes_sostenido`) y las series afectadas quedan
+sin dato mensual hasta que XM las complete. Con `--fin` la fecha se fija a mano y no se aplica esta regla.

@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: "17 11 * * *"     # todos los días, 06:17 hora de Colombia
   workflow_dispatch:           # botón "Run workflow" para actualizar a mano
+    inputs:
+      fin:
+        description: "Último día del mes cerrado (AAAA-MM-DD). Vacío = automático"
+        required: false
+        default: ""
   push:
     branches: [main]
     paths: ["docs/**", "scripts/**", "tests/**", "requirements.txt", ".github/workflows/**"]
@@ -34,8 +39,18 @@ jobs:
           pip install -r requirements.txt pytest
           python -m pytest tests -q
 
+      - name: Restaurar la historia ya descargada de XM
+        uses: actions/cache@v4
+        with:
+          path: .cache/xm
+          key: xm-${{ github.run_id }}
+          restore-keys: xm-
+
       - name: Descargar datos de XM (Sinergox y SIMEM)
-        run: python scripts/actualizar_datos.py     # falla si falta una serie clave: queda publicado el JSON anterior
+        env:
+          XM_CACHE: .cache/xm                     # meses antiguos de la entidad Sistema: no se vuelven a pedir a Sinergox
+          FIN: ${{ github.event.inputs.fin }}
+        run: python scripts/actualizar_datos.py ${FIN:+--fin "$FIN"}     # falla si falta una serie clave: queda publicado el JSON anterior
 
       - name: Guardar los datos en el repositorio
         run: |
