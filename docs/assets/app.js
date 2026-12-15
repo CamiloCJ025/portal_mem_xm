@@ -141,14 +141,14 @@
     const anioFin = [finSicep, finUpme].filter(Boolean).map((c) => +("20" + c.split("-")[1])).concat(mpR ? [+ultX(mpR).slice(0, 4)] : []);
     $("tiempos").innerHTML = [
       `<a class="tiempo tiempo--mes" href="#mes"><span class="tiempo__rotulo">Mes cerrado</span><span class="tiempo__fecha">${esc(mesLargo(m.corte_tx_iso).toLowerCase())}</span>` +
-        `<p>Transacciones liquidadas, frente al mismo mes del año anterior y a los últimos 12 meses.</p></a>`,
+        `<p>Liquidación del ASIC (TX) del mes, frente al mismo mes del año anterior y a los últimos 12 meses.</p></a>`,
       `<a class="tiempo tiempo--diario" href="#diario"><span class="tiempo__rotulo">Operación diaria</span><span class="tiempo__fecha">${esc(rangoDiario())}</span>` +
         filas(fechasDiarias().map(([t, f]) => [t, f >= hoyIso ? "hoy" : sinAnio(f)])) + "</a>",
       `<a class="tiempo tiempo--futuro" href="#futuro"><span class="tiempo__rotulo">Proyecciones</span><span class="tiempo__fecha">${anioFin.length ? `próxima semana a ${Math.max(...anioFin)}` : "próximos meses"}</span>` +
         filas([cpE && ["Corto plazo del CND", `hasta ${sinAnio(ultX(cpE))}`], mpR && ["Mediano plazo energético", `hasta ${mesCorto(ultX(mpR))}`],
           finSicep && ["Contratos con entrega futura", `hasta ${mesAnio(finSicep)}`], finUpme && ["Escenarios de demanda de la UPME", `hasta ${mesAnio(finUpme)}`]]) + "</a>",
     ].join("");
-    // resumen para la presidencia: cinco cifras, cada una con su fecha
+    // resumen: cinco cifras, cada una con su fecha
     const esc_ = ((D.comparativo || {}).comercial || []).find((f) => f.k === "escasez");
     const pctEsc = hay(u.precio) && esc_ && esc_.d.v ? (u.precio / esc_.d.v) * 100 : null;
     const riesgo = u.estatuto && !/normal/i.test(u.estatuto);
