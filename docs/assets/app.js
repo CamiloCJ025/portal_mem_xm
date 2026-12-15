@@ -663,11 +663,13 @@
     const cambio = (r, f, refs) => {
       const p = refs.map((k) => [k, r.vari(f, f[S.comparar][k])]).filter(([, v]) => hay(v));
       if (!p.length) return null;
-      return p.map(([k, v], i) => {
-        const t = r.txtVar(f, Math.abs(v)).replace("+", "");
+      const items = p.map(([k, v], i) => {
         const verbo = Math.abs(v) < 0.05 ? "no cambió" : v > 0 ? "subió" : "bajó";
-        return (i ? (verbo === "no cambió" ? "no cambió frente " : `${verbo} ${t} frente `) : (verbo === "no cambió" ? "no cambió frente " : `${verbo} ${t} frente `)) + contra[k];
-      }).join(" y ");
+        const mismo = i && verbo === (Math.abs(p[i - 1][1]) < 0.05 ? "no cambió" : p[i - 1][1] > 0 ? "subió" : "bajó");
+        const cifra = verbo === "no cambió" ? "" : `${r.txtVar(f, Math.abs(v)).replace("+", "")} `;
+        return `${mismo ? "" : verbo + " "}${cifra}frente ${contra[k]}`;
+      });
+      return items.length > 1 ? items.slice(0, -1).join(", ") + " y " + items[items.length - 1] : items[0];
     };
     const fd = busca(op, "demanda"), fe = busca(op, "embalse"), fp = busca(co, "precio");
     const partesOp = [];
@@ -757,7 +759,19 @@
         L("Demanda del SIN", dm, C.azul, { grosor: 2 }), ...(maxDef ? [{ n: "Déficit, máximo entre casos (eje derecho)", v: maxDef, c: C.rojo, tipo: "barra", eje: 2 }] : [])] });
     } else G.vacio($("g-mp-demanda"), "Este dato aparecerá con la próxima actualización.");
     const partes = [];
-    if (P.deficit) { const todos = Object.values(P.deficit.casos).flat().filter(hay); partes.push(todos.some((v) => v > 0) ? `al menos un caso proyecta déficit, con un máximo de ${G.fmt(Math.max(...todos), 3)} GWh por día` : "ningún caso proyecta déficit en el horizonte"); }
+    if (P.deficit) {
+      // déficit: caso y semana del máximo, y qué casos no proyectan déficit
+      const max = {}; Object.entries(P.deficit.casos).forEach(([c, v]) => { v.forEach((x, i) => { if (hay(x) && x > 0 && (!max[c] || x > max[c].v)) max[c] = { v: x, f: P.deficit.x[i] }; }); });
+      const con = Object.entries(max).sort((a, b) => b[1].v - a[1].v), sin = Object.keys(P.deficit.casos).filter((c) => !max[c]);
+      const nom = (c) => (/^Percentil|^Promedio/.test(c) ? `el ${c.toLowerCase()} del análisis estocástico` : `el caso ${nombreCaso(c)}`);
+      if (!con.length) partes.push("ningún caso proyecta déficit en el horizonte");
+      else {
+        const [c0, m0] = con[0], dm = P.demanda ? Object.values(P.demanda.casos)[0][P.demanda.x.indexOf(m0.f)] : null;
+        partes.push(`${nom(c0)} proyecta déficit de hasta ${G.fmt(m0.v, 3)} GWh por día la semana del ${diaLargo(m0.f)}` + (hay(dm) && dm ? ` (${G.fmt(m0.v / dm * 100, 1)}% de la demanda proyectada esa semana)` : "") +
+          con.slice(1).map(([c, m]) => `; ${nom(c)}, hasta ${G.fmt(m.v, 3)} GWh`).join("") +
+          (sin.some((c) => !/^Percentil|^Promedio/.test(c)) ? "; ningún caso determinístico proyecta déficit" : ""));
+      }
+    }
     if (P.reservas && P.reservas.casos["Promedio"]) { const v = P.reservas.casos["Promedio"], p5 = P.reservas.casos["Percentil 5"] || [];
       const i = v.reduce((k, x, j) => (hay(x) && (k < 0 || x < v[k]) ? j : k), -1);
       if (i >= 0) partes.push(`en el promedio estocástico las reservas bajan hasta ${G.fmt(v[i], 1)}% la semana del ${diaLargo(P.reservas.x[i])}` + (hay(p5[i]) ? ` (${G.fmt(p5[i], 1)}% en el percentil 5)` : "")); }
