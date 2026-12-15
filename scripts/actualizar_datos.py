@@ -26,6 +26,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+import secciones as SEC
 from xm_api import SIMEM, XM
 
 log = logging.getLogger("portal")
@@ -391,6 +392,16 @@ def construir(xm: XM, sm: SIMEM, fin: date | None, piso: date | None = None) -> 
     sic_com = sm.dataset("dac3c5", (mf + 1).start_time.date(), (mf + 12).end_time.date(), paso=12)
     sic_h = sm.dataset("3cf0d1", (mf + 1).start_time.date(), (mf + 12).end_time.date(), paso=12)
     pron = sm.dataset("a016ba", corte_d - timedelta(days=DIAS_CND), corte_d)
+    log.info("SIMEM: intercambios con Ecuador, demanda no atendida y costo marginal del despacho…")
+    hoy_sm = date.today()
+    expo = sm.dataset("7f16cb", d_ini, hoy_sm)
+    impo = sm.dataset("b9f2ec", d_ini, hoy_sm)
+    dna = sm.dataset("3C77AF", d_ini, hoy_sm)
+    cm_desp = sm.dataset("29f060", d_ini, hoy_sm + timedelta(days=1))
+    cm_redesp = sm.dataset("03e35f", d_ini, hoy_sm)
+    log.info("Compras y ventas en bolsa por agente, días recientes…")
+    cb_dia = xm.horaria("CompBolsNaciEner", "Agente", d_ini, corte_d)
+    vb_dia = xm.horaria("VentBolsNaciEner", "Agente", d_ini, corte_d)
     real_h = xm.horas("DemaReal", "Sistema", corte_d - timedelta(days=DIAS_CND), corte_d)
     ban_ag = sm.dataset("D387AB", corte_d - timedelta(days=DIAS_TERMICAS - 1), corte_d)
     ban_cnd = sm.dataset("51fea2", corte_d - timedelta(days=365), corte_d)
@@ -611,18 +622,9 @@ def construir(xm: XM, sm: SIMEM, fin: date | None, piso: date | None = None) -> 
                 if len(extra):
                     rh = pd.concat([rh, extra]).sort_index()
                     fuente_real = "XM Sinergox (DemaReal) y, desde " + fecha(extra.index.min()) + ", SIMEM (Demanda real nacional)"
-        dias_c = sorted(set(ph_.index.normalize()))
-        semana_fin = max(dias_c); semana_ini = semana_fin - pd.Timedelta(days=6)
-        hs = pd.date_range(semana_ini, semana_fin + pd.Timedelta(hours=23), freq="h")
-        dd = pd.date_range(min(dias_c), semana_fin, freq="D")
-        pron_dia = ph_.groupby(ph_.index.normalize()).sum(min_count=24).reindex(dd) / 1000      # GWh, solo días con 24 horas
-        rdia = rh.groupby(rh.index.normalize()).agg(lambda v: v.sum() if len(v) == 24 else np.nan).reindex(dd) / 1000 if len(rh) else pd.Series(np.nan, index=dd)
-        comunes = ph_.index.intersection(rh.index)            # todas las horas de la ventana con pronóstico y demanda real
-        err = ((ph_[comunes] - rh[comunes]) / rh[comunes]).dropna() * 100
-        cnd = {"semana": [fecha(semana_ini), fecha(semana_fin)], "publicacion": fecha(pr["FP"].max()), "fuente_real": fuente_real,
-               "horas": [h.strftime("%Y-%m-%d %H") for h in hs], "pron_h": [r(v, 0) for v in ph_.reindex(hs)], "real_h": [r(v, 0) for v in rh.reindex(hs)],
-               "dias": [d.strftime("%Y-%m-%d") for d in dd], "pron_d": [r(v, 2) for v in pron_dia], "real_d": [r(v, 2) for v in rdia],
-               "mape_h": r(err.abs().mean(), 2) if len(err) else None, "sesgo_h": r(err.mean(), 2) if len(err) else None, "horas_comparadas": int(len(err))}
+        cnd = SEC.cnd_mensual(pron, rh)        # SIMEM publica el día 1 de cada mes el pronóstico horario del mes anterior
+        if cnd:
+            cnd["fuente_real"] = fuente_real
 
     # ---------------- banderas de pruebas de disponibilidad (SIMEM)
     pruebas = {}
@@ -939,6 +941,36 @@ def construir(xm: XM, sm: SIMEM, fin: date | None, piso: date | None = None) -> 
               "embalse_fecha": fecha(e_fecha) if len(vol) else None, "embalse": r(e_pct, 1),
               "estatuto": condicion, "estatuto_fecha": cond_fecha}
 
+    # ---------------- comparativos del último día publicado de cada serie (por fecha y por día de la semana)
+    dia_s = lambda df, col="valor", how="sum", esc=1.0: (df.groupby("Date")[col].agg(how) * esc) if len(df) else pd.Series(dtype=float)
+    tec_dia = lambda a, b, t: pd.concat([dia_s(x[x["tec"] == t], "gwh") for x in (a, b) if len(x)]).groupby(level=0).max() if len(a) or len(b) else pd.Series(dtype=float)
+    gr_t = gr.assign(gwh=gr["gwh"]) if len(gr) else gr
+    gen_r_t = gr_r.assign(gwh=gr_r["valor"] * GWH) if len(gr_r) else gr_r
+    seg_hist = pd.concat([dia_s(gseg, esc=GWH), dia_s(seg_r, esc=GWH)]).groupby(level=0).max() if len(gseg) or len(seg_r) else pd.Series(dtype=float)
+    apo_s, med_s = dia_s(apo), dia_s(med)
+    comparativo = {
+        "operativa": SEC.bloque_comparativo([
+            ("demanda", "Demanda del SIN", "GWh", "pct", 1, "DemaSIN", dia_s(dem, esc=GWH)),
+            ("generacion", "Generación real", "GWh", "pct", 1, "Gene", dia_s(gen, esc=GWH)),
+            ("termica", "Generación térmica", "GWh", "pct", 1, "Gene por recurso", tec_dia(gr_t, gen_r_t, "Térmica")),
+            ("hidraulica", "Generación hidráulica", "GWh", "pct", 1, "Gene por recurso", tec_dia(gr_t, gen_r_t, "Hidráulica")),
+            ("seguridad", "Generación de seguridad", "GWh", "pct", 1, "GeneSeguridad", seg_hist),
+            ("embalse", "Volumen útil de los embalses", "%", "pp", 1, "PorcVoluUtilDiar", vol.set_index("Date")["pct"]),
+            ("aportes", "Aportes hídricos", "% de la media", "pp", 0, "AporEner ÷ AporEnerMediHist", (apo_s / med_s * 100).replace([np.inf, -np.inf], np.nan)),
+        ]),
+        "comercial": SEC.bloque_comparativo([
+            ("precio", "Precio de bolsa, promedio aritmético", "$/kWh", "pct", 1, "PrecBolsNaci", pb.set_index("Date")["valor"]),
+            ("ppp", "Precio de bolsa ponderado (PPP)", "$/kWh", "pct", 1, "PPPrecBolsNaci", dia_s(ppp, how="mean")),
+            ("max_h", "Máximo precio horario", "$/kWh", "pct", 1, "PrecBolsNaci", pb.set_index("Date")["max_h"]),
+            ("escasez", "Precio de escasez de activación", "$/kWh", "pct", 1, "PrecEscaAct", dia_s(esc_todos["PrecEscaAct"], how="mean")),
+            ("restricciones", "Costo unitario de restricciones", "$/kWh", "pct", 2, "RestAliv ÷ DemaCome", cu_d),
+        ]),
+    }
+    dias_op = pd.date_range(pd.Timestamp(d_ini), pd.Timestamp(date.today()), freq="D")
+    operacion = {"intercambios": SEC.intercambios(expo, impo, dias_op), "dna": SEC.demanda_no_atendida(dna, dias_op),
+                 "costo_marginal": SEC.costo_marginal(cm_desp, cm_redesp, dias_op)}
+    bolsa_dia = SEC.bolsa_agentes(cb_dia, vb_dia, nombres, grupos, actividad)
+
     X12 = [mes_c(p) for p in idx12]
     return {
         "meta": {"generado": datetime.now(timezone(timedelta(hours=-5))).strftime("%Y-%m-%d %H:%M"),
@@ -997,6 +1029,9 @@ def construir(xm: XM, sm: SIMEM, fin: date | None, piso: date | None = None) -> 
         "reciente": reciente,
         "termicas": termicas,
         "rest_diario": rest_diario,
+        "comparativo": comparativo,
+        "operacion": operacion,
+        "bolsa_dia": bolsa_dia,
         "sicep": sicep,
         "cnd": cnd,
         "pruebas": pruebas,

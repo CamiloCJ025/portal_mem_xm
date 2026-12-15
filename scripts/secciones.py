@@ -1,0 +1,174 @@
+"""Bloques del portal que se arman a partir de series ya descargadas: comparativos del último día, compras y ventas en
+bolsa por agente, operación reciente publicada en SIMEM y pronóstico mensual del CND.
+
+Cada función recibe datos ya leídos de XM y devuelve un diccionario listo para el JSON; no descarga nada.
+"""
+from __future__ import annotations
+
+import math
+
+import numpy as np
+import pandas as pd
+
+GWH = 1e-6
+
+
+def _r(x, dec=2):
+    if x is None or (isinstance(x, (float, np.floating)) and (math.isnan(x) or math.isinf(x))):
+        return None
+    return round(float(x), dec)
+
+
+def _punto(s: pd.Series, f: pd.Timestamp, dec: int):
+    v = s.get(f, np.nan)
+    return {"f": f.strftime("%Y-%m-%d"), "v": _r(v, dec)}
+
+
+# ---------------------------------------------------------------------- comparativos del último día
+def comparar(s: pd.Series, dec: int = 1) -> dict | None:
+    """Último día publicado de una serie diaria y sus referencias.
+
+    Por fecha: día anterior, mismo día del mes anterior y del año anterior. Por día de la semana: 7, 28 y 364 días
+    antes (mismo día de la semana). Una referencia sin dato publicado queda en None; no se estima.
+    """
+    s = s.dropna()
+    if s.empty:
+        return None
+    s = s.copy()
+    s.index = pd.to_datetime(s.index).normalize()
+    s = s.groupby(level=0).last().sort_index()
+    d = s.index.max()
+    return {
+        "d": _punto(s, d, dec),
+        "fecha": {"d1": _punto(s, d - pd.Timedelta(days=1), dec), "m1": _punto(s, d - pd.DateOffset(months=1), dec),
+                  "a1": _punto(s, d - pd.DateOffset(years=1), dec)},
+        "semana": {"d1": _punto(s, d - pd.Timedelta(days=7), dec), "m1": _punto(s, d - pd.Timedelta(days=28), dec),
+                   "a1": _punto(s, d - pd.Timedelta(days=364), dec)},
+    }
+
+
+def bloque_comparativo(filas: list[tuple]) -> list[dict]:
+    """filas: (clave, nombre, unidad, tipo de variación 'pct' o 'pp', decimales, fuente, serie diaria)."""
+    out = []
+    for k, nombre, unidad, tipo, dec, fuente, serie in filas:
+        c = comparar(serie, dec)
+        if c:
+            out.append({"k": k, "n": nombre, "u": unidad, "tipo": tipo, "dec": dec, "fuente": fuente, **c})
+    return out
+
+
+# ---------------------------------------------------------------------- compras y ventas en bolsa por agente
+def bolsa_agentes(cb: pd.DataFrame, vb: pd.DataFrame, nombres: dict, grupos: dict, actividad: pd.Series, dias: int = 14) -> dict:
+    """Compras y ventas en bolsa por agente (GWh) en los últimos `dias` días publicados.
+
+    Solo cuentan los días que XM publicó para todo el sistema en ambas métricas; un agente sin registro ese día vale 0.
+    """
+    if cb.empty and vb.empty:
+        return {}
+    pub = sorted(set(cb["Date"]) & set(vb["Date"])) if len(cb) and len(vb) else sorted(set(cb["Date"]) | set(vb["Date"]))
+    fechas = pub[-dias:]
+    if not fechas:
+        return {}
+    tab = {}
+    for k, df in (("cb", cb), ("vb", vb)):
+        d = df[df["Date"].isin(fechas)].assign(codigo=lambda x: x["codigo"].astype(str).str.upper())
+        tab[k] = d.groupby(["codigo", "Date"])["valor"].sum().unstack().reindex(columns=fechas).fillna(0) * GWH
+    codigos = sorted(set(tab["cb"].index) | set(tab["vb"].index))
+    act = {"GENERA": "Generación", "COMERCIALIZ": "Comercialización", "DISTRIB": "Distribución", "TRANSMI": "Transmisión"}
+    agentes = []
+    for c in codigos:
+        fila = {"c": c, "n": nombres.get(c, c), "g": grupos.get(c[:3], c[:3]),
+                "a": next((v for p, v in act.items() if str(actividad.get(c, "")).startswith(p)), "Otra")}
+        for k in ("cb", "vb"):
+            v = tab[k].loc[c].tolist() if c in tab[k].index else [0.0] * len(fechas)
+            fila[k] = [_r(x, 3) for x in v]
+        if any(fila["cb"]) or any(fila["vb"]):
+            agentes.append(fila)
+    return {"x": [pd.Timestamp(f).strftime("%Y-%m-%d") for f in fechas], "agentes": agentes}
+
+
+# ---------------------------------------------------------------------- operación reciente en SIMEM
+def _num(df, c):
+    return pd.to_numeric(df[c], errors="coerce") if c in df else pd.Series(np.nan, index=df.index)
+
+
+def intercambios(expo: pd.DataFrame, impo: pd.DataFrame, dias) -> dict:
+    """Exportaciones e importaciones diarias con Ecuador (GWh), real estimada; SIMEM 7f16cb y b9f2ec."""
+    def serie(df, col):
+        if df.empty or "Fecha" not in df:
+            return pd.Series(dtype=float)
+        d = df.assign(F=pd.to_datetime(df["Fecha"]).dt.normalize(), v=_num(df, col))
+        return d.groupby("F")["v"].sum(min_count=1) * GWH
+    e, i = serie(expo, "EnergiaExportadaRealEstimada"), serie(impo, "EnergiaImportadaRealEstimada")
+    if e.empty and i.empty:
+        return {}
+    ult = max([s.dropna().index.max() for s in (e, i) if len(s.dropna())], default=None)
+    return {"x": [d.strftime("%Y-%m-%d") for d in dias], "expo": [_r(e.get(d, np.nan), 3) for d in dias],
+            "impo": [_r(i.get(d, np.nan), 3) for d in dias], "ultimo": ult.strftime("%Y-%m-%d") if ult is not None else None}
+
+
+def demanda_no_atendida(ev: pd.DataFrame, dias) -> dict:
+    """Energía no atendida diaria (MWh) por origen y los eventos del último día con evento; SIMEM 3C77AF."""
+    if ev.empty or "FechaHoraInicio" not in ev:
+        return {}
+    d = ev.assign(F=pd.to_datetime(ev["FechaHoraInicio"]).dt.normalize(), v=_num(ev, "EnergiaNoAtendida") / 1000,
+                  o=ev.get("OrigenEvento", pd.Series("", index=ev.index)).astype(str))
+    d = d.drop_duplicates([c for c in ("IdentificadorSuceso", "FechaHoraInicio", "CodigoSubAreaOperativa") if c in d] or None)
+    tab = d.groupby(["o", "F"])["v"].sum().unstack(0).reindex(dias)
+    ult = d["F"].max()
+    u = d[d["F"] == ult].sort_values("v", ascending=False)
+    return {"x": [x.strftime("%Y-%m-%d") for x in dias],
+            "origen": {str(o): [_r(v, 1) for v in tab[o].values] for o in tab.columns},
+            "ultimo": ult.strftime("%Y-%m-%d"), "eventos_ultimo": [
+                {"subarea": str(r.get("CodigoSubAreaOperativa", "")), "origen": r["o"], "mwh": _r(r["v"], 1),
+                 "inicio": str(r.get("FechaHoraInicio", ""))[:16], "fin": str(r.get("FechaHoraFin", ""))[:16],
+                 "descripcion": str(r.get("DescripcionEvento", ""))[:240]} for _, r in u.head(8).iterrows()]}
+
+
+def costo_marginal(desp: pd.DataFrame, redesp: pd.DataFrame, dias) -> dict:
+    """Costo marginal del despacho (programado, llega hasta hoy o mañana) y del redespacho; SIMEM 29f060 y 03e35f.
+    Promedio diario y las 24 horas del último día con despacho publicado ($/kWh)."""
+    def horas(df, col):
+        if df.empty or "FechaHora" not in df:
+            return pd.Series(dtype=float)
+        return df.assign(FH=pd.to_datetime(df["FechaHora"]), v=_num(df, col)).groupby("FH")["v"].mean().sort_index()
+    hd, hr = horas(desp, "CostoMarginalDespacho"), horas(redesp, "CostoMarginalRedespacho")
+    if hd.empty and hr.empty:
+        return {}
+    dd = hd.groupby(hd.index.normalize()).mean() if len(hd) else pd.Series(dtype=float)
+    dr = hr.groupby(hr.index.normalize()).mean() if len(hr) else pd.Series(dtype=float)
+    ult = hd.index.max().normalize() if len(hd) else None
+    dias_ext = pd.date_range(dias[0], max(dias[-1], ult) if ult is not None else dias[-1], freq="D")
+    h24 = hd[hd.index.normalize() == ult].reindex(pd.date_range(ult, periods=24, freq="h")) if ult is not None else None
+    return {"x": [d.strftime("%Y-%m-%d") for d in dias_ext], "despacho": [_r(dd.get(d, np.nan), 1) for d in dias_ext],
+            "redespacho": [_r(dr.get(d, np.nan), 1) for d in dias_ext],
+            "ultimo_despacho": ult.strftime("%Y-%m-%d") if ult is not None else None,
+            "ultimo_redespacho": dr.index.max().strftime("%Y-%m-%d") if len(dr) else None,
+            "horas_ultimo": [_r(v, 1) for v in h24.values] if h24 is not None else []}
+
+
+# ---------------------------------------------------------------------- pronóstico del CND, mes completo
+def cnd_mensual(pron: pd.DataFrame, real_h: pd.Series) -> dict:
+    """Pronóstico horario del CND (SIMEM a016ba, publicado el día 1 del mes siguiente) frente a la demanda real del
+    último mes con pronóstico publicado. real_h: demanda real horaria en MWh indexada por fecha y hora."""
+    if pron.empty or "PronDem" not in pron:
+        return {}
+    pr = pron.assign(FP=pd.to_datetime(pron["FechaPublicacion"]), FH=pd.to_datetime(pron["FechaHora"]), v=_num(pron, "PronDem"))
+    pr = pr.sort_values("FP").drop_duplicates(["FH", "CodigoAreaOperativa"], keep="last")
+    ph = pr.groupby("FH")["v"].sum(min_count=1) / 1000                                        # MWh
+    mes = ph.index.max().to_period("M")
+    ph = ph[ph.index.to_period("M") == mes]
+    horas = pd.date_range(mes.start_time, mes.end_time.floor("h"), freq="h")
+    rh = real_h.reindex(horas) if len(real_h) else pd.Series(np.nan, index=horas)
+    dias = pd.date_range(mes.start_time, mes.end_time.normalize(), freq="D")
+    p_d = ph.groupby(ph.index.normalize()).sum(min_count=24).reindex(dias) / 1000           # GWh, días con 24 horas
+    r_d = rh.groupby(rh.index.normalize()).agg(lambda v: v.sum() if v.notna().sum() == 24 else np.nan).reindex(dias) / 1000
+    comunes = ph.dropna().index.intersection(rh.dropna().index)
+    err = ((ph[comunes] - rh[comunes]) / rh[comunes]).dropna() * 100
+    perfil_p = ph.groupby(ph.index.hour).mean().reindex(range(24))
+    perfil_r = rh.groupby(rh.index.hour).mean().reindex(range(24))
+    return {"mes": f"{mes.year}-{mes.month:02d}", "publicacion": pr.loc[pr["FH"].dt.to_period("M") == mes, "FP"].max().strftime("%Y-%m-%d"),
+            "dias": [d.strftime("%Y-%m-%d") for d in dias], "pron_d": [_r(v, 2) for v in p_d], "real_d": [_r(v, 2) for v in r_d],
+            "perfil_pron": [_r(v, 0) for v in perfil_p], "perfil_real": [_r(v, 0) for v in perfil_r],
+            "mape_h": _r(err.abs().mean(), 2) if len(err) else None, "sesgo_h": _r(err.mean(), 2) if len(err) else None,
+            "horas_comparadas": int(len(err)), "pron_total": _r(ph.sum() / 1000, 1), "real_total": _r(rh.sum() / 1000, 1) if rh.notna().sum() == len(horas) else None}
