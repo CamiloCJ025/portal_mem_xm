@@ -96,11 +96,18 @@ if cat is not None and len(cat):
 log.info("SIMEM datasets a sondear: %d", len(ids))
 
 def sondeo_simem(ds):
+    try:
+        return _sondeo_simem(ds)
+    except Exception as e:
+        return {"dataset": ds, "error": str(e)[:300]}
+
+def _sondeo_simem(ds):
     res = {"dataset": ds}
     for nombre, (a, b) in {"reciente": (HOY - timedelta(days=30), HOY), "futuro": (HOY + timedelta(days=1), HOY + timedelta(days=31))}.items():
         d = get_simem(ds, a, b)
         r = (d.get("result") or {}) if isinstance(d, dict) else {}
         recs = r.get("records") or []
+        if not isinstance(recs, list): recs = []
         res[f"{nombre}_n"] = len(recs); res[f"{nombre}_error"] = d.get("error") if isinstance(d, dict) else None
         if nombre == "reciente":
             res["nombre"] = r.get("name") or r.get("datasetName")
@@ -125,7 +132,8 @@ regs = []
 for m in range(-4, 3):
     a = (pd.Timestamp(HOY).to_period("M") + m).start_time.date(); b = pd.Period(a, "M").end_time.date()
     d = get_simem("a016ba", a, b); r = (d.get("result") or {}) if isinstance(d, dict) else {}
-    regs += r.get("records") or []
+    rr = r.get("records") or []
+    regs += rr if isinstance(rr, list) else []
     if m == 0: json.dump({k: v for k, v in r.items() if k != "records"}, open(OUT / "a016ba_meta.json", "w"), ensure_ascii=False, default=str)
 if regs:
     df = pd.DataFrame(regs); df.to_csv(OUT / "a016ba_muestra.csv.gz", index=False)
