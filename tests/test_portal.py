@@ -363,3 +363,66 @@ def test_cache_guarda_solo_tramos_antiguos_y_completos_de_sistema(monkeypatch, t
     xm.horaria("PrecBolsNaci", "Sistema", hoy, hoy)
     xm.horaria("PrecBolsNaci", "Recurso", date(2020, 1, 1), date(2020, 1, 31))
     assert len(list(tmp_path.iterdir())) == 1                    # ni el mes en curso ni otras entidades
+
+
+# ---------------------------------------------------------------- bloques nuevos: comparativos, bolsa por agente, CND mensual, proyecciones
+import pandas as pd  # noqa: E402
+import secciones as SEC  # noqa: E402
+
+
+def test_comparar_por_fecha_y_por_dia_de_la_semana():
+    idx = pd.date_range("2025-11-01", "2026-12-12", freq="D")
+    s = pd.Series(range(len(idx)), index=idx, dtype=float)
+    c = SEC.comparar(s, 0)
+    assert c["d"] == {"f": "2026-12-12", "v": float(len(idx) - 1)}
+    assert [c["fecha"][k]["f"] for k in ("d1", "m1", "a1")] == ["2026-12-11", "2026-11-12", "2025-12-12"]
+    assert [c["semana"][k]["f"] for k in ("d1", "m1", "a1")] == ["2026-12-05", "2026-11-14", "2025-12-13"]
+
+
+def test_comparar_deja_sin_dato_lo_que_xm_no_publico():
+    s = pd.Series([10.0, 12.0], index=pd.to_datetime(["2026-12-10", "2026-12-12"]))
+    c = SEC.comparar(s, 1)
+    assert c["fecha"]["d1"]["v"] is None and c["fecha"]["a1"]["v"] is None
+
+
+def test_bolsa_por_agente_solo_dias_publicados_en_ambas_metricas():
+    f = pd.to_datetime(["2026-12-09", "2026-12-10"])
+    cb = pd.DataFrame({"Date": [f[0], f[1], f[1]], "codigo": ["abcc", "ABCC", "XYZC"], "valor": [1e6, 2e6, 3e6]})
+    vb = pd.DataFrame({"Date": [f[1]], "codigo": ["GENG"], "valor": [5e6]})
+    out = SEC.bolsa_agentes(cb, vb, {"ABCC": "Comercializadora Abc"}, {"ABC": "Abc"}, pd.Series({"ABCC": "COMERCIALIZACION", "GENG": "GENERACION"}))
+    assert out["x"] == ["2026-12-10"]                       # el 9 no tiene ventas publicadas
+    a = {x["c"]: x for x in out["agentes"]}
+    assert a["ABCC"]["cb"] == [2.0] and a["ABCC"]["a"] == "Comercialización" and a["GENG"]["vb"] == [5.0] and a["GENG"]["cb"] == [0.0]
+
+
+def test_cnd_mensual_compara_el_ultimo_mes_publicado():
+    h = pd.date_range("2026-11-01", "2026-11-30 23:00", freq="h")
+    pron = pd.DataFrame({"FechaPublicacion": "2026-12-01", "FechaHora": h.astype(str), "PronDem": 1_100_000.0, "CodigoAreaOperativa": "Are0002"})
+    real = pd.Series(1000.0, index=h)                       # MWh
+    k = SEC.cnd_mensual(pron, real)
+    assert k["mes"] == "2026-11" and k["publicacion"] == "2026-12-01" and len(k["dias"]) == 30
+    assert k["mape_h"] == 10.0 and k["pron_total"] == 792.0 and k["real_total"] == 720.0
+
+
+def test_proyecciones_usan_el_area_del_sin_y_la_ultima_publicacion():
+    base = {"Caso": "Estocastico", "Etapa": 1, "FechaInicio": "2026-12-14", "FechaFin": "2026-12-20"}
+    cmg = pd.DataFrame([
+        {**base, "FechaPublicacion": "2026-12-07", "NombreCaso": "Promedio", "CodigoAreaOperativa": "Are0010", "CostoMarginal": 9.0},
+        {**base, "FechaPublicacion": "2026-12-14", "NombreCaso": "Promedio", "CodigoAreaOperativa": "Are0010", "CostoMarginal": 0.2},
+        {**base, "FechaPublicacion": "2026-12-14", "NombreCaso": "Promedio", "CodigoAreaOperativa": "Are0002", "CostoMarginal": 5.0}])
+    dem = pd.DataFrame([{"FechaPublicacion": "2026-12-14", "FechaInicio": "2026-12-14", "CodigoAreaOperativa": a, "DemandaSIN": v}
+                        for a, v in (("Are0010", 249e6), ("Are0002", 31e6))])
+    mp = SEC.mediano_plazo(cmg, pd.DataFrame(), pd.DataFrame(), dem)
+    assert mp["costo_marginal"]["casos"] == {"Promedio": [0.2]} and mp["costo_marginal"]["publicacion"] == "2026-12-14"
+    assert mp["demanda"]["casos"]["SIN"] == [249.0]
+    emb = pd.DataFrame([{"FechaEjecucion": e, "FechaHora": f, "NombreCaso": "Det_80", "CodigoVariable": "VolumenUtilPorcentaje", "AreaOperativa": "Are0010", "Valor": v}
+                        for e, f, v in (("2026-12-06", "2026-12-16 23:00", 0.70), ("2026-12-13", "2026-12-16 22:00", 0.74), ("2026-12-13", "2026-12-16 23:00", 0.75))])
+    cp = SEC.corto_plazo(pd.DataFrame(), emb)
+    assert cp["embalse"]["ejecucion"] == "2026-12-13" and cp["embalse"]["casos"]["Det_80"] == [75.0]
+
+
+def test_json_trae_los_bloques_de_la_nueva_estructura(base):
+    d, _, _ = base
+    assert {"comparativo", "operacion", "bolsa_dia", "proyecciones"} <= set(d)
+    assert [f["k"] for f in d["comparativo"]["comercial"]][:2] == ["precio", "ppp"]
+    assert d["cnd"]["mes"] == "2026-11"
