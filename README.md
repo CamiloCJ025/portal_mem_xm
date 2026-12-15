@@ -23,6 +23,7 @@ repositorios públicos. No depende de ningún equipo ni servidor propio.
 |---|---|
 | `scripts/xm_api.py` | Clientes de Sinergox (POST por tramos mensuales, mismo protocolo que pydataxm) y SIMEM |
 | `scripts/actualizar_datos.py` | Descarga, calcula los indicadores y escribe `docs/data/mem.json` |
+| `scripts/secciones.py` | Comparativos del último día, compras y ventas en bolsa por agente, operación en SIMEM, pronóstico mensual del CND y proyecciones de corto y mediano plazo |
 | `docs/index.html`, `docs/assets/` | Portal: estructura, estilos, gráficos y carga de datos |
 | `tests/` | Pruebas de los cálculos con datos sintéticos (sin conexión a XM): `python -m pytest tests` |
 | `.github/workflows/actualizar.yml` | Tarea programada: corre las pruebas, actualiza los datos y publica el sitio. Si falta una serie clave, no publica y queda el JSON anterior. Guarda en caché de Actions los meses antiguos de Sinergox para no descargarlos cada día |

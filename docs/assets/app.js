@@ -8,7 +8,7 @@
   const VARIABLE_ART = { gen: "la generación real", cb: "las compras en bolsa", vb: "las ventas en bolsa", vc: "las ventas en contratos" };
 
   let D = null;
-  const S = { periodo: +(leer("mem-periodo") || 12), unidad: "gwh", agrupa: "tec", vistadem: "mensual", planta: null,
+  const S = { comparar: leer("mem-comparar") === "semana" ? "semana" : "fecha", periodo: +(leer("mem-periodo") || 12), unidad: "gwh", agrupa: "tec", vistadem: "mensual", planta: null,
               ventana: +(leer("mem-ventana") || 45), plantaR: null, dia: null,
               hsicep: +(leer("mem-hsicep") || 24) };
   const ESC_DASH = { PrecEscaAct: "10 5", PrecEscaPon: "6 3 2 3" };
@@ -93,6 +93,30 @@
     $("regla-futuro").textContent = f.desde ? `desde ${f.desde}` : "";
   }
 
+  // portada: hasta qué día llega cada tipo de dato de la operación diaria
+  function fechasDiarias() {
+    const ult = (arr) => (arr && arr.length ? arr[arr.length - 1] : null), c = D.comparativo || {}, O = D.operacion || {};
+    const de = (b, k) => { const f = (c[b] || []).find((x) => x.k === k); return f ? f.d.f : null; };
+    return [["Despacho programado y costo marginal", O.costo_marginal && O.costo_marginal.ultimo_despacho],
+      ["Embalses y aportes", de("operativa", "embalse")], ["Intercambios con Ecuador", O.intercambios && O.intercambios.ultimo],
+      ["Demanda del SIN", de("operativa", "demanda")], ["Precio de bolsa y generación", D.meta.corte_diario_iso],
+      ["Compras y ventas en bolsa", D.bolsa_dia && ult(D.bolsa_dia.x)], ["Costo de restricciones", de("comercial", "restricciones")]].filter(([, f]) => f);
+  }
+  function embCP() {   // rango de los escenarios del CND para el último día de su proyección de corto plazo
+    const E = ((D.proyecciones || {}).corto || {}).embalse;
+    if (!E || !E.x || !E.x.length) return null;
+    const v = Object.values(E.casos).map((c) => c[c.length - 1]).filter(hay);
+    if (!v.length) return null;
+    const lo = Math.min(...v), hi = Math.max(...v);
+    return { f: E.x[E.x.length - 1], txt: lo === hi ? G.fmt(lo, 1) : `${G.fmt(lo, 1)} a ${G.fmt(hi, 1)}` };
+  }
+  function rangoDiario() {
+    const f = fechasDiarias().map(([, x]) => x).sort();
+    if (!f.length) return D.meta.corte_diario;
+    const d = (iso) => new Date(iso + "T12:00"), a = d(f[0]), b = d(f[f.length - 1]);
+    return a.getMonth() === b.getMonth() ? `${a.getDate()} al ${b.getDate()} de ${MESES_L[b.getMonth()]}` : `${diaLargo(f[0]).replace(/ de \d{4}$/, "")} al ${diaLargo(f[f.length - 1]).replace(/ de \d{4}$/, "")}`;
+  }
+
   function textos() {
     const m = D.meta;
     // portada: el titular es el mes cerrado; debajo, un resumen por banda de tiempo con su propia fecha
@@ -108,8 +132,8 @@
       `<span>${esc(titulo)}</span><small>${esc(fecha)}</small></a><dl>` +
       filas.filter(Boolean).map(([t, v, un]) => `<div><dt>${esc(t)}</dt><dd>${esc(v)}<small>${esc(un)}</small></dd></div>`).join("") + "</dl></section>";
     $("resumen").innerHTML = [
-      col("#diario", "Último día publicado", u.fecha || m.corte_diario, [
-        hay(u.precio) && ["Precio de bolsa", G.fmt(u.precio, 1), "$/kWh"],
+      col("#diario", "Operación diaria", rangoDiario(), [
+        hay(u.precio) && ["Precio de bolsa, " + diaCorto(m.corte_diario_iso), G.fmt(u.precio, 1), "$/kWh"],
         hay(u.embalse) && ["Volumen útil de los embalses", G.fmt(u.embalse, 1), "%"],
         u.estatuto && ["Estatuto de desabastecimiento", u.estatuto, ""]]),
       col("#mes", "Mes cerrado", mesLargo(m.corte_tx_iso), [
@@ -118,8 +142,14 @@
         kCob && ["Cobertura de la demanda comercial", kCob.valor, "%"]]),
       col("#futuro", "Proyecciones", fut.desde ? `Entregas desde ${fut.desde}` : "Sin publicación de SIMEM", [
         kFwd && kFwd.valor !== "n.d." && ["Contratos entre agentes, 12 meses", kFwd.valor, "$/kWh"],
-        kFwd && kFwd.valor !== "n.d." && ["Frente a la bolsa del mes cerrado", kFwd.variacion.split(" ")[0], ""]]),
+        kFwd && kFwd.valor !== "n.d." && ["Frente a la bolsa del mes cerrado", kFwd.variacion.split(" ")[0], ""],
+        embCP() && [`Embalses proyectados por el CND al ${diaCorto(embCP().f).replace(/ de \d{4}$/, "")}`, embCP().txt, "%"]]),
     ].join("");
+    const fd = fechasDiarias();
+    if (fd.length) {
+      const colD = $("resumen").querySelector(".resumen__col");
+      colD.insertAdjacentHTML("beforeend", `<ul class="resumen__fechas">${fd.map(([t, f]) => `<li><span>${esc(t)}</span><strong>${esc(diaCorto(f).replace(/ de \d{4}$/, ""))}</strong></li>`).join("")}</ul>`);
+    }
     const fallas = m.fallas || [];
     $("contexto").textContent = "XM publica los datos con rezagos distintos: la operación del día llega en pocos días y las transacciones del mes, " +
       "al mes siguiente. Por eso la página está ordenada en tres bandas, cada una con su fecha de corte." +
@@ -559,33 +589,248 @@
   function cnd() {
     const K = D.cnd, C = paleta();
     const cC = document.querySelector('[data-corte="cnd"]');
-    if (cC && K && K.semana) cC.textContent = `Semana del ${K.semana[0]} al ${K.semana[1]}, la más reciente que SIMEM publicó con el pronóstico (publicación del ${K.publicacion}).`;
-    if (!K || !K.horas) { ["g-cnd-horas", "g-cnd-dias"].forEach((id) => G.vacio($(id), "Este dato aparecerá con la próxima actualización.")); return; }
+    if (!K || !K.dias) {
+      if (cC) cC.textContent = "";
+      ["g-cnd-horas", "g-cnd-dias"].forEach((id) => G.vacio($(id), "Este dato aparecerá con la próxima actualización."));
+      return;
+    }
+    const mes = mesLargo(K.mes);
+    if (cC) cC.textContent = `${mes}, publicado por SIMEM el ${diaLargo(K.publicacion)}. SIMEM publica el pronóstico una vez al mes, el día 1, para el mes anterior completo.`;
     const L = (nn, v, col, ex) => Object.assign({ n: nn, v, c: col, tipo: "linea" }, ex || {});
-    const fh = (t) => { const d = new Date(t.replace(" ", "T") + ":00"); return d.toLocaleDateString("es-CO", { weekday: "short", day: "numeric", month: "short" }) + ` ${t.slice(11)}h`; };
-    const sp = K.pron_h.reduce((a, b) => a + (b || 0), 0) / 1000;
-    const okR = K.real_h.filter(hay).length;
-    const sr = okR ? K.real_h.reduce((a, b) => a + (b || 0), 0) / 1000 : null;
-    const comp = K.pron_h.map((v, i) => (hay(v) && hay(K.real_h[i]) ? i : -1)).filter((i) => i >= 0);
-    const sp2 = comp.reduce((a, i) => a + K.pron_h[i], 0) / 1000, sr2 = comp.reduce((a, i) => a + K.real_h[i], 0) / 1000;
-    $("cap-cnd-horas").textContent = `Pronóstico del CND y demanda real por hora, ${K.semana[0]} a ${K.semana[1]} (MWh)`;
-    const etq = K.horas.map((t) => new Date(t.slice(0, 10) + "T12:00").toLocaleDateString("es-CO", { weekday: "short", day: "numeric" }));
-    G.dibujar($("g-cnd-horas"), { x: K.horas.map(fh), etiquetas: etq, marcasCada: 24, rotuloX: "Fecha y hora", dec: 0, suf: " MWh", cero: false, series: [
-      L("Pronóstico del CND", K.pron_h, C.navy, { dash: "6 3", grosor: 1.8 }), L("Demanda real", K.real_h, C.azul, { grosor: 2 })] });
+    const desv = hay(K.pron_total) && hay(K.real_total) ? ((K.pron_total - K.real_total) / K.real_total) * 100 : null;
+    const sg = (v, d) => (v >= 0 ? "+" : "−") + G.fmt(Math.abs(v), d);
     $("cifras-cnd").innerHTML = cifrasHTML([
-      ["Pronóstico del CND, semana", G.fmt(sp, 1), `GWh; ${K.semana[0]} a ${K.semana[1]}`],
-      ["Demanda real, mismas horas", comp.length ? G.fmt(sr2, 1) : "–", comp.length ? `GWh en ${comp.length} de ${K.horas.length} horas` : "sin dato publicado"],
-      ["Pronóstico − real, mismas horas", comp.length ? (sp2 >= sr2 ? "+" : "−") + G.fmt(Math.abs((sp2 - sr2) / sr2 * 100), 2) : "–", "%"],
-      [`Desviación absoluta media por hora, últimas ${Math.round(K.horas_comparadas / 168)} semanas`, hay(K.mape_h) ? G.fmt(K.mape_h, 2) : "–", `% en ${G.fmt(K.horas_comparadas, 0)} horas`]]);
-    $("hallazgo-cnd").textContent = comp.length
-      ? `Entre el ${K.semana[0]} y el ${K.semana[1]} el CND pronosticó ${G.fmt(sp2, 1)} GWh para las ${comp.length} horas con demanda real publicada, que fue ${G.fmt(sr2, 1)} GWh ` +
-        `(${sp2 >= sr2 ? "+" : "−"}${G.fmt(Math.abs((sp2 - sr2) / sr2 * 100), 2)}%). En las últimas ${Math.round(K.horas_comparadas / 168)} semanas el pronóstico se desvió en promedio ${G.fmt(K.mape_h, 2)}% por hora (sesgo ${K.sesgo_h >= 0 ? "+" : "−"}${G.fmt(Math.abs(K.sesgo_h), 2)}%). Demanda real: ${K.fuente_real}.`
-      : `SIMEM publicó el pronóstico del CND hasta el ${K.semana[1]}; la demanda real de esas horas aún no está publicada.`;
+      [`Pronóstico del CND, ${mes.toLowerCase()}`, hay(K.pron_total) ? G.fmt(K.pron_total, 1) : "–", "GWh"],
+      ["Demanda real del mes", hay(K.real_total) ? G.fmt(K.real_total, 1) : "–", hay(K.real_total) ? "GWh" : "XM aún no publica todas las horas"],
+      ["Pronóstico − real", hay(desv) ? sg(desv, 2) : "–", "%"],
+      ["Desviación absoluta media por hora", hay(K.mape_h) ? G.fmt(K.mape_h, 2) : "–", `% en ${G.fmt(K.horas_comparadas, 0)} horas`]]);
+    $("hallazgo-cnd").textContent = hay(desv)
+      ? `En ${mes.toLowerCase()} el CND pronosticó ${G.fmt(K.pron_total, 1)} GWh y la demanda real fue ${G.fmt(K.real_total, 1)} GWh (${sg(desv, 2)}%). ` +
+        `Hora a hora, el pronóstico se desvió en promedio ${G.fmt(K.mape_h, 2)}% (sesgo ${sg(K.sesgo_h, 2)}%). Demanda real: ${K.fuente_real || "XM"}.`
+      : `SIMEM publicó el pronóstico de ${mes.toLowerCase()}; XM aún no publica la demanda real de todas sus horas.`;
+    const horas = Array.from({ length: 24 }, (_, h) => `${h + 1}`);
+    G.dibujar($("g-cnd-horas"), { x: horas, rotuloX: "Periodo", dec: 0, suf: " MWh", cero: false, series: [
+      L("Pronóstico del CND, promedio del mes", K.perfil_pron, C.navy, { dash: "6 3", grosor: 1.8 }), L("Demanda real, promedio del mes", K.perfil_real, C.azul, { grosor: 2 })] });
     const dv = K.dias.map((_, i) => (hay(K.pron_d[i]) && hay(K.real_d[i]) && K.real_d[i] ? ((K.pron_d[i] - K.real_d[i]) / K.real_d[i]) * 100 : null));
-    $("cap-cnd-dias").textContent = `Pronóstico del CND y demanda real por día, ${K.dias.length} días (GWh) y desviación del pronóstico (%)`;
     G.dibujar($("g-cnd-dias"), { x: K.dias, fechas: true, cero: false, dec: 1, suf: " GWh", dec2: 2, suf2: "%", series: [
       L("Pronóstico del CND", K.pron_d, C.navy, { dash: "6 3", grosor: 1.6 }), L("Demanda real", K.real_d, C.azul, { grosor: 2 }),
       { n: "Desviación del pronóstico (eje derecho)", v: dv, c: C.rojo, tipo: "barra", eje: 2 }] });
+  }
+
+  // ---------------- comparativos del último día: por fecha o por el mismo día de la semana
+  const diaCorto = (iso) => new Date(iso + "T12:00").toLocaleDateString("es-CO", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+  function comparativo(id, filas) {
+    const cont = $("t-" + id);
+    if (!filas || !filas.length) { G.vacio(cont, "Este dato aparecerá con la próxima actualización."); return null; }
+    const modo = S.comparar, REF = [["d1", modo === "fecha" ? "Día anterior" : "Una semana antes"], ["m1", "Mes anterior"], ["a1", "Año anterior"]];
+    const vari = (f, ref) => {
+      if (!hay(f.d.v) || !ref || !hay(ref.v)) return null;
+      return f.tipo === "pp" ? f.d.v - ref.v : (ref.v ? ((f.d.v / ref.v) - 1) * 100 : null);
+    };
+    const txtVar = (f, v) => (hay(v) ? (v > 0 ? "+" : v < 0 ? "−" : "") + G.fmt(Math.abs(v), 1) + (f.tipo === "pp" ? " p.p." : "%") : "");
+    let h = `<table><thead><tr><th scope="col">Variable</th><th scope="col" class="num">Último día</th>` +
+      REF.map(([, t]) => `<th scope="col" class="num">${t}</th>`).join("") + "</tr></thead><tbody>";
+    const csvF = [];
+    filas.forEach((f) => {
+      const refs = f[modo];
+      h += `<tr><th scope="row">${esc(f.n)} <small>(${esc(f.u)})</small></th><td class="num"><span class="valor-dia">${G.fmt(f.d.v, f.dec)}</span><span class="variacion">${diaCorto(f.d.f)}</span></td>`;
+      const fila = { n: `${f.n} (${f.u})`, fecha: f.d.f, v: f.d.v };
+      REF.forEach(([k]) => {
+        const r = refs[k], v = vari(f, r);
+        const cls = hay(v) ? (v > 0 ? " variacion--sube" : v < 0 ? " variacion--baja" : "") : "";
+        h += hay(r.v)
+          ? `<td class="num">${G.fmt(r.v, f.dec)}<span class="variacion${cls}">${[txtVar(f, v), diaCorto(r.f)].filter(Boolean).join(", ")}</span></td>`
+          : `<td class="num"><span class="variacion">sin dato del ${diaCorto(r.f)}</span></td>`;
+        fila[`f_${k}`] = r.f; fila[`v_${k}`] = r.v; fila[`var_${k}`] = hay(v) ? Math.round(v * 10) / 10 : null;
+      });
+      h += "</tr>"; csvF.push(fila);
+    });
+    cont.innerHTML = h + "</tbody></table>";
+    cont._o = null; cont._items = null;
+    cont._tabla = { cols: [{ k: "n", t: "Variable" }, { k: "fecha", t: "Último día" }, { k: "v", t: "Valor", num: true },
+      ...REF.flatMap(([k, t]) => [{ k: `f_${k}`, t: `${t}: fecha` }, { k: `v_${k}`, t: `${t}: valor`, num: true }, { k: `var_${k}`, t: `${t}: variación`, num: true }])], filas: csvF };
+    $("fuente-" + id).textContent = "Fuente: XM Sinergox: " + [...new Set(filas.map((f) => f.fuente))].join(", ") +
+      `. Cada fila usa el último día que XM publicó para esa variable. ${modo === "fecha" ? "Referencias: el día anterior y la misma fecha del mes y del año anteriores." : "Referencias: 7, 28 y 364 días antes, el mismo día de la semana."} Variación en % salvo en las variables que ya son porcentajes (puntos porcentuales). Sin dato: XM no publicó ese día; no se estima.`;
+    return { filas, vari, txtVar };
+  }
+  function comparativos() {
+    document.querySelectorAll("[data-comparar]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.comparar === S.comparar)));
+    const c = D.comparativo || {};
+    const op = comparativo("comparativo-op", c.operativa), co = comparativo("comparativo-com", c.comercial);
+    const busca = (r, k) => r && r.filas.find((f) => f.k === k);
+    const contra = { d1: S.comparar === "fecha" ? "al día anterior" : "a una semana antes", m1: "al mes anterior", a1: "al año anterior" };
+    // "subió 3,2% frente al día anterior y 8,1% frente al año anterior"; sin cambio cuando la variación redondeada es cero
+    const cambio = (r, f, refs) => {
+      const p = refs.map((k) => [k, r.vari(f, f[S.comparar][k])]).filter(([, v]) => hay(v));
+      if (!p.length) return null;
+      const items = p.map(([k, v], i) => {
+        const verbo = Math.abs(v) < 0.05 ? "no cambió" : v > 0 ? "subió" : "bajó";
+        const mismo = i && verbo === (Math.abs(p[i - 1][1]) < 0.05 ? "no cambió" : p[i - 1][1] > 0 ? "subió" : "bajó");
+        const cifra = verbo === "no cambió" ? "" : `${r.txtVar(f, Math.abs(v)).replace("+", "")} `;
+        return `${mismo ? "" : verbo + " "}${cifra}frente ${contra[k]}`;
+      });
+      return items.length > 1 ? items.slice(0, -1).join(", ") + " y " + items[items.length - 1] : items[0];
+    };
+    const fd = busca(op, "demanda"), fe = busca(op, "embalse"), fp = busca(co, "precio");
+    const partesOp = [];
+    if (fd) { const c1 = cambio(op, fd, ["d1", "a1"]); if (c1) partesOp.push(`la demanda del SIN ${c1}`); }
+    if (fe && hay(fe.d.v)) { const va = op.vari(fe, fe[S.comparar].a1); partesOp.push(`los embalses quedaron en ${G.fmt(fe.d.v, 1)}%` + (hay(va) ? `, ${op.txtVar(fe, va)} frente al año anterior` : "")); }
+    $("hallazgo-comparativo-op").textContent = fd && partesOp.length ? `${diaLargo(fd.d.f)}: ${partesOp.join("; ")}.` : "";
+    const c2 = fp ? cambio(co, fp, ["d1", "m1", "a1"]) : null;
+    $("hallazgo-comparativo-com").textContent = fp ? `${diaLargo(fp.d.f)}: el precio de bolsa promedió ${G.fmt(fp.d.v, 1)} $/kWh` + (c2 ? ` y ${c2}` : "") + "." : "";
+  }
+
+  // ---------------- despacho, intercambios y demanda no atendida (SIMEM)
+  function operacion() {
+    const O = D.operacion || {}, C = paleta(), L = (n, v, c, ex) => Object.assign({ n, v, c, tipo: "linea" }, ex || {});
+    const B = (n, v, c, ex) => Object.assign({ n, v, c, tipo: "barra" }, ex || {});
+    const cm = O.costo_marginal, it = O.intercambios, dn = O.dna;
+    if (cm && cm.x) {
+      const k = cm.x.length - S.ventana < 0 ? 0 : cm.x.length - S.ventana;
+      G.dibujar($("g-o-cmg"), { x: cm.x.slice(k), fechas: true, dec: 1, suf: " $/kWh", cero: false, series: [
+        L("Costo marginal del despacho", cm.despacho.slice(k), C.azul, { grosor: 2 }), L("Costo marginal del redespacho", cm.redespacho.slice(k), C.navy, { dash: "6 3", grosor: 1.6 })] });
+    } else G.vacio($("g-o-cmg"), "Este dato aparecerá con la próxima actualización.");
+    if (it && it.x) G.dibujar($("g-o-inter"), { x: ventana(it.x), fechas: true, dec: 2, suf: " GWh", series: [
+      B("Exportaciones a Ecuador", ventana(it.expo), C.azul), B("Importaciones desde Ecuador", ventana(it.impo), C.ambar)] });
+    else G.vacio($("g-o-inter"), "Este dato aparecerá con la próxima actualización.");
+    if (dn && dn.x) {
+      const col = { "No Programada": C.rojo, "Programada": C.ambar };
+      G.dibujar($("g-o-dna"), { x: ventana(dn.x), fechas: true, apiladas: true, dec: 1, suf: " MWh", series:
+        Object.entries(dn.origen).map(([o, v]) => B(`Demanda no atendida ${o.toLowerCase()}`, ventana(v), col[o] || C.gris)) });
+      G.tabla($("t-dna"), [{ k: "inicio", t: "Inicio" }, { k: "fin", t: "Fin" }, { k: "subarea", t: "Subárea" }, { k: "origen", t: "Origen" },
+        { k: "mwh", t: "Energía no atendida (MWh)", num: true, dec: 1 }, { k: "descripcion", t: "Descripción" }], dn.eventos_ultimo || [], { orden: { k: "mwh", desc: true }, vacio: "Sin eventos publicados." });
+      $("cap-t-dna").textContent = `Eventos de demanda no atendida del ${diaLargo(dn.ultimo)}`;
+    } else { G.vacio($("g-o-dna"), "Este dato aparecerá con la próxima actualización."); G.vacio($("t-dna")); }
+    const partes = [];
+    if (cm && cm.ultimo_despacho) { const hv = (cm.horas_ultimo || []).filter(hay); if (hv.length) partes.push(`El despacho económico del ${diaLargo(cm.ultimo_despacho)} tiene un costo marginal promedio de ${G.fmt(hv.reduce((a, b) => a + b, 0) / hv.length, 1)} $/kWh, entre ${G.fmt(Math.min(...hv), 1)} y ${G.fmt(Math.max(...hv), 1)} según la hora`); }
+    if (it && it.ultimo) { const i = it.x.indexOf(it.ultimo); partes.push(`el ${diaLargo(it.ultimo)} se exportaron ${G.fmt(it.expo[i] || 0, 2)} GWh a Ecuador y se importaron ${G.fmt(it.impo[i] || 0, 2)} GWh`); }
+    if (dn && dn.ultimo) { const tot = (dn.eventos_ultimo || []).reduce((a, e) => a + (e.mwh || 0), 0); partes.push(`el último día con eventos de demanda no atendida fue el ${diaLargo(dn.ultimo)}, con ${G.fmt(tot, 1)} MWh en sus ${dn.eventos_ultimo.length} eventos de mayor energía`); }
+    $("hallazgo-operacion").textContent = partes.length ? partes.join("; ").replace(/^./, (c) => c.toUpperCase()) + "." : "";
+  }
+
+  // ---------------- proyecciones del CND: corto plazo (próxima semana) y mediano plazo (104 semanas)
+  const nombreCaso = (c) => String(c).replace(/^_/, "").replace(/_/g, " ");
+  function cortoPlazo() {
+    const P = (D.proyecciones || {}).corto || {}, C = paleta(), L = (n, v, c, ex) => Object.assign({ n, v, c, tipo: "linea" }, ex || {});
+    const E = P.embalse, B = P.balance, cC = document.querySelector('[data-corte="corto"]');
+    if (!E && !B) { ["g-cp-embalse", "g-cp-balance"].forEach((id) => G.vacio($(id), "Este dato aparecerá con la próxima actualización.")); if (cC) cC.textContent = ""; return; }
+    const ej = (E && E.ejecucion) || (B && B.ejecucion);
+    const fin = (E || B).x[(E || B).x.length - 1];
+    if (cC) cC.textContent = `Corrida del ${diaLargo(ej)}, con horizonte al ${diaLargo(fin)}. El CND la publica cada semana.`;
+    const cols = [C.azul, C.navy, C.celeste, C.ambar, C.gris];
+    if (E) G.dibujar($("g-cp-embalse"), { x: E.x, fechas: true, dec: 1, suf: "%", cero: false, series: Object.entries(E.casos).map(([c, v], i) => L(nombreCaso(c), v, cols[i % cols.length], { grosor: 2 })) });
+    else G.vacio($("g-cp-embalse"));
+    const sc = $("fc-caso");
+    if (B && !sc.dataset.listo) { const cs = Object.keys(B.casos); sc.innerHTML = cs.map((c) => `<option value="${esc(c)}">${esc(nombreCaso(c))}</option>`).join(""); sc.value = cs[Math.floor(cs.length / 2)] || cs[0]; sc.dataset.listo = "1"; }
+    const caso = B && B.casos[sc.value];
+    if (caso) {
+      const TEC = { Hidraulica: ["Hidráulica", C.azul], Termica: ["Térmica", C.navy], Solar: ["Solar", C.verde], Eolica: ["Eólica", C.celeste] };
+      G.dibujar($("g-cp-balance"), { x: B.x, fechas: true, apiladas: true, dec: 1, suf: " GWh", series: [
+        ...Object.entries(caso.generacion).map(([t, v]) => ({ n: (TEC[t] || [t])[0], v, c: (TEC[t] || [0, C.gris])[1], tipo: "barra" })),
+        L("Demanda", caso.demanda, C.rojo, { grosor: 2 }),
+        ...(caso.deficit.some((v) => v > 0) ? [L("Déficit", caso.deficit, C.ambar, { dash: "4 3" })] : [])] });
+    } else G.vacio($("g-cp-balance"));
+    const partes = [];
+    if (E) { const ult = Object.entries(E.casos).map(([c, v]) => [c, [...v].reverse().find(hay)]).filter(([, v]) => hay(v));
+      if (ult.length) partes.push(`Al ${diaLargo(E.x[E.x.length - 1])} el CND proyecta los embalses del SIN entre ${G.fmt(Math.min(...ult.map((u) => u[1])), 1)}% y ${G.fmt(Math.max(...ult.map((u) => u[1])), 1)}% según el escenario`); }
+    if (B) { const def = Object.values(B.casos).flatMap((c) => c.deficit).filter(hay); partes.push(def.some((v) => v > 0) ? `algún escenario proyecta déficit, con un máximo de ${G.fmt(Math.max(...def), 3)} GWh en un día` : "ningún escenario proyecta déficit en la semana"); }
+    $("hallazgo-corto").textContent = partes.length ? partes.join("; ") + "." : "";
+  }
+  function medianoPlazo() {
+    const P = (D.proyecciones || {}).mediano || {}, C = paleta(), cC = document.querySelector('[data-corte="mediano"]');
+    const L = (n, v, c, ex) => Object.assign({ n, v, c, tipo: "linea" }, ex || {});
+    const pub = (P.reservas || P.costo_marginal || P.demanda || {}).publicacion;
+    if (cC) cC.textContent = pub ? `Publicación del ${diaLargo(pub)}. SIMEM actualiza el estudio cada semana.` : "";
+    const serie = (o, id, suf, dec) => {
+      if (!o) { G.vacio($(id), "Este dato aparecerá con la próxima actualización."); return; }
+      const cs = o.casos, det = Object.keys(cs).filter((c) => !/^Percentil|^Promedio/.test(c));
+      G.dibujar($(id), { x: o.x, fechas: true, dec, suf, cero: false, series: [
+        ...(cs["Percentil 95"] ? [L("Percentil 95", cs["Percentil 95"], C.claro, { dash: "4 3" })] : []),
+        ...(cs["Promedio"] ? [L("Promedio estocástico", cs["Promedio"], C.azul, { grosor: 2.4 })] : []),
+        ...(cs["Percentil 5"] ? [L("Percentil 5", cs["Percentil 5"], C.claro, { dash: "4 3" })] : []),
+        ...det.map((c, i) => L(`Caso ${nombreCaso(c)}`, cs[c], [C.navy, C.ambar, C.verde, C.gris][i % 4], { grosor: 1.3 }))] });
+    };
+    serie(P.reservas, "g-mp-reservas", "%", 1);
+    serie(P.costo_marginal, "g-mp-cmg", " USD/kWh", 3);
+    if (P.demanda) {
+      const dm = Object.values(P.demanda.casos)[0], df = P.deficit;
+      const maxDef = df ? df.x.map((_, i) => Math.max(0, ...Object.values(df.casos).map((v) => v[i] || 0))) : null;
+      G.dibujar($("g-mp-demanda"), { x: P.demanda.x, fechas: true, dec: 1, suf: " GWh", dec2: 3, suf2: " GWh", cero: false, series: [
+        L("Demanda del SIN", dm, C.azul, { grosor: 2 }), ...(maxDef ? [{ n: "Déficit, máximo entre casos (eje derecho)", v: maxDef, c: C.rojo, tipo: "barra", eje: 2 }] : [])] });
+    } else G.vacio($("g-mp-demanda"), "Este dato aparecerá con la próxima actualización.");
+    const partes = [];
+    if (P.deficit) {
+      // déficit: caso y semana del máximo, y qué casos no proyectan déficit
+      const max = {}; Object.entries(P.deficit.casos).forEach(([c, v]) => { v.forEach((x, i) => { if (hay(x) && x > 0 && (!max[c] || x > max[c].v)) max[c] = { v: x, f: P.deficit.x[i] }; }); });
+      const con = Object.entries(max).sort((a, b) => b[1].v - a[1].v), sin = Object.keys(P.deficit.casos).filter((c) => !max[c]);
+      const nom = (c) => (/^Percentil|^Promedio/.test(c) ? `el ${c.toLowerCase()} del análisis estocástico` : `el caso ${nombreCaso(c)}`);
+      if (!con.length) partes.push("ningún caso proyecta déficit en el horizonte");
+      else {
+        const [c0, m0] = con[0], dm = P.demanda ? Object.values(P.demanda.casos)[0][P.demanda.x.indexOf(m0.f)] : null;
+        partes.push(`${nom(c0)} proyecta déficit de hasta ${G.fmt(m0.v, 3)} GWh por día la semana del ${diaLargo(m0.f)}` + (hay(dm) && dm ? ` (${G.fmt(m0.v / dm * 100, 1)}% de la demanda proyectada esa semana)` : "") +
+          con.slice(1).map(([c, m]) => `; ${nom(c)}, hasta ${G.fmt(m.v, 3)} GWh`).join("") +
+          (sin.some((c) => !/^Percentil|^Promedio/.test(c)) ? "; ningún caso determinístico proyecta déficit" : ""));
+      }
+    }
+    if (P.reservas && P.reservas.casos["Promedio"]) { const v = P.reservas.casos["Promedio"], p5 = P.reservas.casos["Percentil 5"] || [];
+      const i = v.reduce((k, x, j) => (hay(x) && (k < 0 || x < v[k]) ? j : k), -1);
+      if (i >= 0) partes.push(`en el promedio estocástico las reservas bajan hasta ${G.fmt(v[i], 1)}% la semana del ${diaLargo(P.reservas.x[i])}` + (hay(p5[i]) ? ` (${G.fmt(p5[i], 1)}% en el percentil 5)` : "")); }
+    if (P.costo_marginal && P.costo_marginal.casos["Promedio"]) { const v = P.costo_marginal.casos["Promedio"].filter(hay); if (v.length) partes.push(`el costo marginal promedio proyectado va de ${G.fmt(Math.min(...v), 3)} a ${G.fmt(Math.max(...v), 3)} USD/kWh`); }
+    $("hallazgo-mediano").textContent = partes.length ? partes.join("; ").replace(/^./, (c) => c.toUpperCase()) + "." : "";
+  }
+
+  // ---------------- compras y ventas en bolsa por agente, con filtros de negocio y empresa
+  function bolsaAgentes() {
+    const sp = $("fb-periodo"), bd = D.bolsa_dia || {};
+    if (!sp.dataset.listo) {
+      const ops = [];
+      if (bd.x && bd.x.length) { ops.push(["dia", `Último día publicado (${diaCorto(bd.x[bd.x.length - 1])})`]); ops.push(["7d", `Últimos 7 días publicados`]); }
+      ops.push(["mes", `Mes cerrado (${D.meta.mes})`]);
+      sp.innerHTML = ops.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join(""); sp.dataset.listo = "1";
+    }
+    const per = sp.value, neg = $("fb-negocio").value, nivel = $("fb-nivel").value, top = +$("fb-top").value;
+    let base;
+    if (per === "mes") {
+      const i = D.bolsa.x.length - 1;
+      base = (D.agentes || []).map((a) => ({ c: a.c, n: a.n, g: a.g, a: a.a, cb: (a.cb || [])[i] || 0, vb: (a.vb || [])[i] || 0 }));
+    } else {
+      const n = per === "dia" ? 1 : 7;
+      base = (bd.agentes || []).map((a) => ({ c: a.c, n: a.n, g: a.g, a: a.a, cb: a.cb.slice(-n).reduce((p, q) => p + (q || 0), 0), vb: a.vb.slice(-n).reduce((p, q) => p + (q || 0), 0) }));
+    }
+    base = base.filter((a) => (a.cb || a.vb) && (!neg || a.a === neg));
+    const se = $("fb-empresa"), elegida = se.value;
+    const empresas = [...new Set(base.map((a) => a.g))].sort((x, y) => x.localeCompare(y, "es"));
+    se.innerHTML = `<option value="">Todas</option>` + empresas.map((g) => `<option${g === elegida ? " selected" : ""}>${esc(g)}</option>`).join("");
+    let filas = base.filter((a) => !se.value || a.g === se.value);
+    const tc = filas.reduce((p, a) => p + a.cb, 0), tv = filas.reduce((p, a) => p + a.vb, 0);
+    if (nivel === "g") {
+      const g = {};
+      filas.forEach((a) => { (g[a.g] ||= { c: `${a.c.slice(0, 3)}`, n: a.g, a: "", g: a.g, cb: 0, vb: 0, k: 0 }); g[a.g].cb += a.cb; g[a.g].vb += a.vb; g[a.g].k++; });
+      filas = Object.values(g).map((x) => ({ ...x, a: `${x.k} ${x.k === 1 ? "código" : "códigos"}` }));
+    }
+    filas.sort((x, y) => (y.cb + y.vb) - (x.cb + x.vb));
+    const vis = top ? filas.slice(0, top) : filas;
+    const mx = Math.max(1e-9, ...vis.map((a) => Math.max(a.cb, a.vb)));
+    const dec = per === "mes" ? 1 : 2;
+    const cont = $("g-bolsa-agentes");
+    cont._o = null; cont._tabla = { cols: [{ k: "n", t: nivel === "g" ? "Empresa" : "Agente" }, { k: "c", t: "Código SIC" }, { k: "a", t: nivel === "g" ? "Códigos" : "Negocio" },
+      { k: "cb", t: "Compras en bolsa (GWh)", num: true }, { k: "vb", t: "Ventas en bolsa (GWh)", num: true }, { k: "neto", t: "Neto (GWh)", num: true }],
+      filas: vis.map((a) => ({ ...a, neto: a.vb - a.cb })) };
+    cont.innerHTML = vis.length ? `<div class="espejo__cabeza"><span>${nivel === "g" ? "Empresa" : "Agente"}</span><span>Compras en bolsa (GWh)</span><span>Ventas en bolsa (GWh)</span></div>` +
+      vis.map((a) => `<div class="espejo__fila"><div class="espejo__nombre">${esc(a.n)}<small>${esc(nivel === "g" ? a.a : `${a.c}, ${a.a}`)}</small></div>` +
+        `<div class="espejo__lado espejo__lado--compra">${a.cb ? G.fmt(a.cb, dec) : ""}<div class="espejo__barra espejo__barra--compra" style="width:${(a.cb / mx * 85).toFixed(1)}%" ${a.cb ? "" : "hidden"}></div></div>` +
+        `<div class="espejo__lado espejo__lado--venta"><div class="espejo__barra espejo__barra--venta" style="width:${(a.vb / mx * 85).toFixed(1)}%" ${a.vb ? "" : "hidden"}></div>${a.vb ? G.fmt(a.vb, dec) : ""}</div></div>`).join("")
+      : `<p class="vacio">Ningún agente coincide con los filtros.</p>`;
+    const perTxt = per === "mes" ? `en ${D.meta.mes}` : per === "dia" ? `el ${diaLargo(bd.x[bd.x.length - 1])}` : `entre el ${diaLargo(bd.x[Math.max(0, bd.x.length - 7)])} y el ${diaLargo(bd.x[bd.x.length - 1])}`;
+    $("cap-bolsa-agentes").textContent = `Compras y ventas en bolsa ${perTxt} por ${nivel === "g" ? "empresa" : "agente"} (GWh)` + (top && filas.length > top ? `; ${top} de ${filas.length} de mayor volumen` : "");
+    $("cifras-bolsa-agentes").innerHTML = cifrasHTML([
+      ["Compras en bolsa", G.fmt(tc, dec), "GWh"], ["Ventas en bolsa", G.fmt(tv, dec), "GWh"],
+      ["Neto (ventas − compras)", (tv - tc >= 0 ? "+" : "−") + G.fmt(Math.abs(tv - tc), dec), "GWh"], [nivel === "g" ? "Empresas" : "Agentes con transacciones", G.fmt(filas.length, 0), ""]]);
+    const comp = [...filas].sort((x, y) => y.cb - x.cb)[0], vend = [...filas].sort((x, y) => y.vb - x.vb)[0];
+    $("hallazgo-bolsa-agentes").textContent = comp && vend
+      ? `${perTxt[0].toUpperCase() + perTxt.slice(1)}, el mayor comprador en bolsa fue ${comp.n} con ${G.fmt(comp.cb, dec)} GWh y el mayor vendedor ${vend.n} con ${G.fmt(vend.vb, dec)} GWh` +
+        (neg || se.value ? "" : `; los comercializadores compraron ${G.fmt(base.filter((a) => a.a === "Comercialización").reduce((p, a) => p + a.cb, 0), dec)} GWh y los generadores vendieron ${G.fmt(base.filter((a) => a.a === "Generación").reduce((p, a) => p + a.vb, 0), dec)} GWh`) + "."
+      : "No hay datos para la selección.";
   }
 
   function pruebas() {
@@ -731,6 +976,11 @@
     sicep();
     cnd();
     pruebas();
+    comparativos();
+    operacion();
+    bolsaAgentes();
+    cortoPlazo();
+    medianoPlazo();
     reciente();
 
     const b = D.bolsa;
@@ -866,7 +1116,7 @@
       if (k >= 0) { S.dia = xw[k]; reciente(); }
     });
     document.querySelectorAll("[data-ventana]").forEach((b) => b.addEventListener("click", () => {
-      S.ventana = +b.dataset.ventana; guardar("mem-ventana", S.ventana); marcarPeriodo(); if (D) { reciente(); termicas(); bandas(); }
+      S.ventana = +b.dataset.ventana; guardar("mem-ventana", S.ventana); marcarPeriodo(); if (D) { reciente(); termicas(); operacion(); bandas(); }
     }));
     $("tema").addEventListener("click", () => {
       const t = document.documentElement.dataset.tema === "oscuro" ? "claro" : "oscuro";
@@ -874,6 +1124,12 @@
     });
     ["f-metrica", "f-actividad", "f-nivel", "f-top"].forEach((id) => $(id).addEventListener("change", () => agentes(paleta())));
     $("f-buscar").addEventListener("input", () => agentes(paleta()));
+    ["fb-periodo", "fb-empresa", "fb-nivel", "fb-top"].forEach((id) => $(id).addEventListener("change", () => D && bolsaAgentes()));
+    $("fb-negocio").addEventListener("change", () => { $("fb-empresa").value = ""; if (D) bolsaAgentes(); });
+    $("fc-caso").addEventListener("change", () => D && cortoPlazo());
+    document.querySelectorAll("[data-comparar]").forEach((b) => b.addEventListener("click", () => {
+      S.comparar = b.dataset.comparar; guardar("mem-comparar", S.comparar); if (D) comparativos();
+    }));
     document.addEventListener("click", (ev) => {
       const b = ev.target.closest("[data-csv]");
       if (b) { const id = b.dataset.csv, suf = /-d-/.test(id) ? S.dia : /-r-/.test(id) ? `${S.ventana}d` : /-t-|termicas/.test(id) ? `${S.ventana}d` : `${S.periodo}m`;
