@@ -144,7 +144,7 @@
         `<p>Liquidación del ASIC (TX) del mes, frente al mismo mes del año anterior y a los últimos 12 meses.</p></a>`,
       `<a class="tiempo tiempo--diario" href="#diario"><span class="tiempo__rotulo">Operación diaria</span><span class="tiempo__fecha">${esc(rangoDiario())}</span>` +
         filas(fechasDiarias().map(([t, f]) => [t, f >= hoyIso ? "hoy" : sinAnio(f)])) + "</a>",
-      `<a class="tiempo tiempo--futuro" href="#futuro"><span class="tiempo__rotulo">Proyecciones</span><span class="tiempo__fecha">${anioFin.length ? `próxima semana a ${Math.max(...anioFin)}` : "próximos meses"}</span>` +
+      `<a class="tiempo tiempo--futuro" href="#futuro"><span class="tiempo__rotulo">Proyecciones</span><span class="tiempo__fecha">${anioFin.length ? `corto plazo a ${Math.max(...anioFin)}` : "próximos meses"}</span>` +
         filas([cpE && ["Corto plazo del CND", `hasta ${sinAnio(ultX(cpE))}`], mpR && ["Mediano plazo energético", `hasta ${mesCorto(ultX(mpR))}`],
           finSicep && ["Contratos con entrega futura", `hasta ${mesAnio(finSicep)}`], finUpme && ["Escenarios de demanda de la UPME", `hasta ${mesAnio(finUpme)}`]]) + "</a>",
     ].join("");
