@@ -14,7 +14,7 @@
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/estilo.css">
 </head>
 <body>
@@ -22,7 +22,7 @@
 
 <header class="encabezado">
   <div class="marco encabezado__fila">
-    <a class="sitio" href="#inicio">Mercado de Energía Mayorista</a>
+    <a class="sitio" href="#inicio"><svg class="sitio__marca" viewBox="0 0 30 30" aria-hidden="true"><rect x="2" y="16" width="5" height="12" rx="1"></rect><rect x="9" y="10" width="5" height="18" rx="1"></rect><rect x="16" y="4" width="5" height="24" rx="1"></rect><rect x="23" y="12" width="5" height="16" rx="1"></rect></svg><span>Mercado de Energía Mayorista<small>Colombia, con datos de XM (Sinergox y SIMEM)</small></span></a>
     <nav class="regla" aria-label="Horizontes de tiempo">
       <a href="#diario"><span>Operación diaria</span><small id="regla-diario"></small></a>
       <a href="#mes"><span>Mes cerrado</span><small id="regla-mes"></small></a>
@@ -62,14 +62,19 @@
 <main id="contenido">
   <section id="inicio" class="portada">
     <div class="marco">
-      <h1 id="titular-principal">Leyendo los últimos datos publicados por XM</h1>
-      <div class="resumen" id="resumen"></div>
-      <p class="portada__contexto" id="contexto">Mercado de Energía Mayorista de Colombia</p>
-      <figure class="grafico">
+      <h1 id="titular-principal">El mercado eléctrico colombiano en tres tiempos</h1>
+      <p class="portada__intro" id="contexto">XM publica cada dato con un rezago distinto. El informe se ordena por ese tiempo: lo que ya cerró, lo que pasó esta semana y lo que viene. Cada cifra lleva su propia fecha.</p>
+      <div class="tiempos" id="tiempos"></div>
+      <h2 class="portada__sub">Resumen para la presidencia</h2>
+      <div class="presidencia" id="presidencia"></div>
+      <p class="portada__titular" id="portada-titular"></p>
+      <div class="tarjeta">
+        <figure class="grafico">
           <div class="grafico__cabeza"><figcaption id="cap-hidro-precio">Nivel de los embalses del SIN y precio de bolsa diario</figcaption><button type="button" class="enlace" data-csv="g-hidro-precio">Descargar CSV</button></div>
           <div id="g-hidro-precio" class="lienzo lienzo--alto"></div>
           <p class="fuente">Fuente: XM Sinergox: PorcVoluUtilDiar (volumen útil) y PrecBolsNaci (precio de bolsa, promedio diario de los precios horarios). La línea vertical marca el cierre del mes del informe: a la izquierda, la banda del mes cerrado; a la derecha, los días posteriores.</p>
         </figure>
+      </div>
     </div>
   </section>
 
@@ -92,20 +97,23 @@
   </div>
   <section id="comparativo-op" class="seccion">
     <div class="marco">
-      <h3>Cómo se compara la operación del último día</h3>
-      <p class="proposito">Para ver de un vistazo si la demanda, la generación, los embalses y los aportes del último día publicado están por encima o por debajo del día anterior, del mismo día del mes anterior y del año anterior.</p>
+      <div class="tarjeta">
+      <h3>¿Cómo se compara la operación del último día?</h3>
       <p class="hallazgo" id="hallazgo-comparativo-op"></p>
+      <p class="proposito">Para ver de un vistazo si la demanda, la generación, los embalses y los aportes del último día publicado están por encima o por debajo del día anterior, del mismo día del mes anterior y del año anterior.</p>
       <div class="segmentado segmentado--chico" role="group" aria-label="Comparar contra"><span class="segmentado__rotulo">Comparar contra</span><button type="button" data-comparar="fecha">La misma fecha</button><button type="button" data-comparar="semana">El mismo día de la semana</button></div>
       <figure class="grafico">
         <div class="grafico__cabeza"><figcaption id="cap-comparativo-op">Último día publicado frente al día anterior, el mes anterior y el año anterior</figcaption><button type="button" class="enlace" data-csv="t-comparativo-op">Descargar CSV</button></div>
         <div id="t-comparativo-op" class="tabla"></div>
         <p class="fuente" id="fuente-comparativo-op"></p>
       </figure>
+      </div>
     </div>
   </section>
   <section id="reciente" class="seccion">
     <div class="marco">
-      <h3 id="t-reciente">Agua, demanda y generación día a día</h3>
+      <div class="tarjeta">
+      <h3 id="t-reciente">¿Cómo están el agua, la demanda y la generación?</h3>
       <p class="proposito">Para seguir la operación día a día: demanda, hidrología, generación por tecnología y disponibilidad de cada planta.</p>
       <p class="corte" id="reciente-corte"></p>
       <form class="filtros" onsubmit="return false">
@@ -155,13 +163,15 @@
           <div id="g-r-planta" class="lienzo"></div>
           <p class="fuente">Fuente: XM Sinergox: DispoReal, Gene y CapEfecNeta del recurso elegido.</p>
         </figure>
+      </div>
     </div>
   </section>
   <section id="operacion" class="seccion">
     <div class="marco">
-      <h3>Despacho, intercambios y demanda no atendida</h3>
+      <div class="tarjeta">
+      <h3>¿A qué costo se despacha, cuánto se intercambia con Ecuador y hubo demanda no atendida?</h3>
+      <p class="hallazgo" id="hallazgo-operacion"></p>
       <p class="proposito">Para ver a qué costo marginal se programó el despacho, cuánta energía se exportó o importó con Ecuador y si hubo demanda sin atender, con la publicación más reciente de SIMEM.</p>
-      <p class="hallazgo hallazgo--menor" id="hallazgo-operacion"></p>
       <figure class="grafico">
         <div class="grafico__cabeza"><figcaption id="cap-o-cmg">Costo marginal del despacho y del redespacho, promedio diario ($/kWh)</figcaption><button type="button" class="enlace" data-csv="g-o-cmg">Descargar CSV</button></div>
         <div id="g-o-cmg" class="lienzo"></div>
@@ -184,14 +194,16 @@
         <div id="t-dna" class="tabla"></div>
         <p class="fuente">Fuente: SIMEM 3C77AF. Descripción tal como la publica XM.</p>
       </figure>
+      </div>
     </div>
   </section>
   <section id="termicas" class="seccion">
     <div class="marco">
-      <h3>Seguimiento a la generación térmica despachada centralmente</h3>
+      <div class="tarjeta">
+      <h3>¿Cuánta térmica sale en mérito y cuánta fuera de mérito?</h3>
+      <p class="hallazgo" id="hallazgo-termicas"></p>
       <p class="corte" data-corte="termicas"></p>
         <p class="proposito">Para ver cuántas térmicas están generando, cuánto de esa generación es fuera de mérito y cómo se compara con la generación ideal, la programación, la disponibilidad y las obligaciones de energía firme.</p>
-        <p class="hallazgo hallazgo--menor" id="hallazgo-termicas"></p>
         <form class="filtros" onsubmit="return false">
           
           <label>Combustible<select id="ft-comb"><option value="">Todos</option></select></label>
@@ -221,14 +233,16 @@
           <div id="t-termicas" class="tabla tabla--alta"></div>
           <p class="fuente">Fuente: XM Sinergox, por recurso térmico: Gene, GeneIdea, GeneFueraMerito y GeneProgDesp; agente según ListadoAgentes y combustible según ListadoRecursos.</p>
         </figure>
+      </div>
     </div>
   </section>
   <section id="pruebas" class="seccion">
     <div class="marco">
-      <h3>Banderas de pruebas de disponibilidad</h3>
+      <div class="tarjeta">
+      <h3>¿Qué plantas están en pruebas de disponibilidad?</h3>
+      <p class="hallazgo" id="hallazgo-pruebas"></p>
       <p class="corte" data-corte="pruebas"></p>
         <p class="proposito">Para saber qué plantas están en pruebas de disponibilidad, cuántas horas y si el CND programó pruebas en la operación, porque una planta en prueba puede no estar disponible para el despacho normal.</p>
-        <p class="hallazgo hallazgo--menor" id="hallazgo-pruebas"></p>
         <dl class="cifras cifras--fila" id="cifras-pruebas"></dl>
         <figure class="grafico">
           <div class="grafico__cabeza"><figcaption id="cap-pruebas-dia">Plantas con prueba de disponibilidad programada por día</figcaption><button type="button" class="enlace" data-csv="g-pruebas-dia">Descargar CSV</button></div>
@@ -245,6 +259,7 @@
           <div id="t-pruebas" class="tabla tabla--alta"></div>
           <p class="fuente">Fuente: SIMEM D387AB (pruebas programadas por el agente, ventana de 92 días) y SIMEM 51fea2 (banderas de pruebas de disponibilidad programadas en la operación por el CND, último año, sin las horas sin evento); nombre, agente y tecnología según ListadoRecursos de XM Sinergox.</p>
         </figure>
+      </div>
     </div>
   </section>
   <div class="subbanda" id="comercial">
@@ -255,20 +270,23 @@
   </div>
   <section id="comparativo-com" class="seccion">
     <div class="marco">
-      <h3>Cómo se compara el precio del último día</h3>
-      <p class="proposito">Para ver si el precio de bolsa, el precio ponderado, el máximo horario y el costo de las restricciones del último día publicado subieron o bajaron frente al día anterior, al mes anterior y al año anterior.</p>
+      <div class="tarjeta">
+      <h3>¿Cómo se compara el precio del último día?</h3>
       <p class="hallazgo" id="hallazgo-comparativo-com"></p>
+      <p class="proposito">Para ver si el precio de bolsa, el precio ponderado, el máximo horario y el costo de las restricciones del último día publicado subieron o bajaron frente al día anterior, al mes anterior y al año anterior.</p>
       <div class="segmentado segmentado--chico" role="group" aria-label="Comparar contra"><span class="segmentado__rotulo">Comparar contra</span><button type="button" data-comparar="fecha">La misma fecha</button><button type="button" data-comparar="semana">El mismo día de la semana</button></div>
       <figure class="grafico">
         <div class="grafico__cabeza"><figcaption id="cap-comparativo-com">Último día publicado frente al día anterior, el mes anterior y el año anterior</figcaption><button type="button" class="enlace" data-csv="t-comparativo-com">Descargar CSV</button></div>
         <div id="t-comparativo-com" class="tabla"></div>
         <p class="fuente" id="fuente-comparativo-com"></p>
       </figure>
+      </div>
     </div>
   </section>
   <section id="precio-dia" class="seccion">
     <div class="marco">
-      <h3>Precio de bolsa día a día</h3>
+      <div class="tarjeta">
+      <h3>¿A cuánto se transó la energía cada día y cada hora?</h3>
       <p class="proposito">Para ver en qué nivel quedó el precio cada día frente a los precios de escasez y revisar un día puntual hora a hora: qué cambió, qué precio marcó cada hora y qué ofertaron las plantas.</p>
       <figure class="grafico">
           <div class="grafico__cabeza"><figcaption id="cap-r-precio">Precio de bolsa diario y precios de escasez de activación y ponderado ($/kWh). Elija un día en el gráfico para ver su detalle.</figcaption><button type="button" class="enlace" data-csv="g-r-precio">Descargar CSV</button></div>
@@ -313,24 +331,28 @@
       </div>
 
 
+      </div>
     </div>
   </section>
   <section id="costos-dia" class="seccion">
     <div class="marco">
-      <h3>Restricciones frente a la bolsa</h3>
+      <div class="tarjeta">
+      <h3>¿Cuánto pesan las restricciones frente a la bolsa?</h3>
       <p class="proposito">Para ver día a día cuánto pesan las restricciones por kWh de demanda comercial frente al precio de bolsa ponderado.</p>
       <figure class="grafico">
           <div class="grafico__cabeza"><figcaption id="cap-rest-diario">Precio de bolsa nacional ponderado y costo unitario de restricciones, diario ($/kWh)</figcaption><button type="button" class="enlace" data-csv="g-rest-diario">Descargar CSV</button></div>
           <div id="g-rest-diario" class="lienzo"></div>
           <p class="fuente">Fuente: XM Sinergox: PPPrecBolsNaci (precio de bolsa nacional ponderado, diario), RestAliv (Restricciones Aliviadas, COP, suma de las 24 horas del día) y DemaCome (demanda comercial, kWh, suma del día). Costo unitario de restricciones = RestAliv del día ÷ DemaCome del día. RestAliv y DemaCome se publican con el rezago de las transacciones; un día sin RestAliv queda vacío. No es la componente tarifaria de cada comercializador.</p>
         </figure>
+      </div>
     </div>
   </section>
   <section id="bolsa-agentes" class="seccion">
     <div class="marco">
-      <h3>Quién compra y quién vende en bolsa</h3>
-      <p class="proposito">Para ver qué agentes quedaron comprando en bolsa (expuestos a su precio) y cuáles le vendieron, por negocio y por empresa.</p>
+      <div class="tarjeta">
+      <h3>¿Quién compra y quién vende en bolsa?</h3>
       <p class="hallazgo" id="hallazgo-bolsa-agentes"></p>
+      <p class="proposito">Para ver qué agentes quedaron comprando en bolsa (expuestos a su precio) y cuáles le vendieron, por negocio y por empresa.</p>
       <form class="filtros" onsubmit="return false">
         <label>Periodo<select id="fb-periodo"></select></label>
         <label>Negocio<select id="fb-negocio"><option value="">Todos</option><option value="Generación">Generación</option><option value="Comercialización">Comercialización</option></select></label>
@@ -344,6 +366,7 @@
         <div id="g-bolsa-agentes" class="espejo"></div>
         <p class="fuente">Fuente: XM Sinergox: CompBolsNaciEner y VentBolsNaciEner por agente (código SIC); negocio según la actividad en ListadoAgentes; empresa = grupo por prefijo de código SIC (las tres primeras letras), una aproximación que no reúne filiales con códigos distintos.</p>
       </figure>
+      </div>
     </div>
   </section>
   </div>
@@ -369,9 +392,10 @@
   </section>
   <section id="precio" class="seccion">
     <div class="marco">
-      <h3>Precio de bolsa</h3>
-      <p class="proposito">Para ver en qué nivel está el precio frente a meses y años anteriores y qué tan cerca está del precio de escasez de activación, a partir del cual se hacen exigibles las obligaciones de energía firme.</p>
+      <div class="tarjeta">
+      <h3>¿Qué tan caro fue el mes?</h3>
       <p class="hallazgo" data-titular="precio"></p>
+      <p class="proposito">Para ver en qué nivel está el precio frente a meses y años anteriores y qué tan cerca está del precio de escasez de activación, a partir del cual se hacen exigibles las obligaciones de energía firme.</p>
       <p class="hallazgo hallazgo--menor hallazgo--pegado" data-titular="escasez"></p>
       <div class="rejilla rejilla--lateral">
         <figure class="grafico">
@@ -394,26 +418,30 @@
           <p class="fuente">Fuente: XM Sinergox: PrecBolsNaci, promedio de cada mes calendario.</p>
         </figure>
       </div>
+      </div>
     </div>
   </section>
   <section id="contratos" class="seccion">
     <div class="marco">
-      <h3>Contratos</h3>
-      <p class="proposito">Para comparar el precio de bolsa con el de contratos vigentes y con lo que el mercado está pactando para entregas futuras.</p>
+      <div class="tarjeta">
+      <h3>¿A qué precio se vendió en contratos?</h3>
       <p class="hallazgo" data-titular="contratos_mercado"></p>
+      <p class="proposito">Para comparar el precio de bolsa con el de contratos vigentes y con lo que el mercado está pactando para entregas futuras.</p>
       <figure class="grafico">
         <div class="grafico__cabeza"><figcaption>Precio de bolsa frente al precio promedio de contratos ($/kWh)</figcaption><button type="button" class="enlace" data-csv="g-contratos">Descargar CSV</button></div>
         <div id="g-contratos" class="lienzo"></div>
         <p class="fuente">Fuente: XM Sinergox: PrecBolsNaci, PrecPromContRegu y PrecPromContNoRegu.</p>
       </figure>
       
+      </div>
     </div>
   </section>
   <section id="hidrologia" class="seccion">
     <div class="marco">
-      <h3>Hidrología</h3>
-      <p class="proposito">Para seguir el nivel de los embalses y los aportes frente a su historia, y la condición del sistema según el Estatuto de Riesgo de Desabastecimiento.</p>
+      <div class="tarjeta">
+      <h3>¿Cómo cerró el agua frente a otros años?</h3>
       <p class="hallazgo" data-titular="embalses"></p>
+      <p class="proposito">Para seguir el nivel de los embalses y los aportes frente a su historia, y la condición del sistema según el Estatuto de Riesgo de Desabastecimiento.</p>
       
       <div class="rejilla rejilla--dos">
         <figure class="grafico">
@@ -433,13 +461,15 @@
           <div id="g-aportes" class="lienzo"></div>
           <p class="fuente">Fuente: XM Sinergox: AporEner y AporEnerMediHist.</p>
         </figure>
+      </div>
     </div>
   </section>
   <section id="demanda" class="seccion">
     <div class="marco">
-      <h3>Demanda</h3>
-      <p class="proposito">Para ver cuánta energía consume el sistema, cómo cambia frente al año anterior y cómo va frente a la proyección de la UPME.</p>
+      <div class="tarjeta">
+      <h3>¿Creció el consumo?</h3>
       <p class="hallazgo" data-titular="demanda"></p>
+      <p class="proposito">Para ver cuánta energía consume el sistema, cómo cambia frente al año anterior y cómo va frente a la proyección de la UPME.</p>
       
       <figure class="grafico">
           <div class="grafico__cabeza"><figcaption>Demanda de energía del SIN (GWh) y variación anual (%)</figcaption><button type="button" class="enlace" data-csv="g-demanda">Descargar CSV</button></div>
@@ -453,14 +483,16 @@
           <p class="fuente">Fuente: XM Sinergox: DemaReal, DemaRealReg y DemaRealNoReg (demanda de usuarios regulados y no regulados del SIN, sin alumbrado público). La línea del año anterior es DemaReal total; la parte que XM no desagrega en regulada y no regulada se informa en el texto, no como barra.</p>
         </figure>
       
+      </div>
     </div>
   </section>
   <section id="cnd" class="seccion">
     <div class="marco">
-      <h3>Pronóstico de demanda del CND frente a la demanda real</h3>
+      <div class="tarjeta">
+      <h3>¿Qué tan bien se pronosticó la demanda?</h3>
+      <p class="hallazgo" id="hallazgo-cnd"></p>
       <p class="corte" data-corte="cnd"></p>
         <p class="proposito">Para ver qué tan cerca estuvo el pronóstico oficial del Centro Nacional de Despacho de la demanda real del mes. SIMEM lo publica una vez al mes, el día 1, para el mes anterior completo.</p>
-        <p class="hallazgo hallazgo--menor" id="hallazgo-cnd"></p>
         <dl class="cifras cifras--fila" id="cifras-cnd"></dl>
         <figure class="grafico">
           <div class="grafico__cabeza"><figcaption id="cap-cnd-horas">Perfil horario promedio del mes: pronóstico del CND y demanda real (MWh)</figcaption><button type="button" class="enlace" data-csv="g-cnd-horas">Descargar CSV</button></div>
@@ -472,13 +504,15 @@
           <div id="g-cnd-dias" class="lienzo"></div>
           <p class="fuente">Fuente: SIMEM a016ba y demanda real horaria (XM Sinergox DemaReal; SIMEM 14fabb para las horas más recientes). Solo días con las 24 horas publicadas. Desviación = (pronóstico − real) ÷ real.</p>
         </figure>
+      </div>
     </div>
   </section>
   <section id="generacion" class="seccion">
     <div class="marco">
-      <h3>Generación</h3>
-      <p class="proposito">Para ver con qué tecnologías se atiende la demanda y cuánta energía se generó por seguridad, fuera del despacho ideal.</p>
+      <div class="tarjeta">
+      <h3>¿Con qué se generó y cuánto fue de seguridad?</h3>
       <p class="hallazgo" data-titular="seguridad"></p>
+      <p class="proposito">Para ver con qué tecnologías se atiende la demanda y cuánta energía se generó por seguridad, fuera del despacho ideal.</p>
       <div class="rejilla rejilla--lateral">
         <figure class="grafico">
           <div class="grafico__cabeza"><figcaption>Generación de seguridad del sistema (GWh) y su participación en la generación real (%)</figcaption><button type="button" class="enlace" data-csv="g-seguridad">Descargar CSV</button></div>
@@ -515,13 +549,15 @@
           <p class="fuente">Fuente: XM Sinergox: Gene por recurso en el periodo elegido.</p>
         </figure>
       </div>
+      </div>
     </div>
   </section>
   <section id="disponibilidad" class="seccion">
     <div class="marco">
-      <h3>Disponibilidad</h3>
-      <p class="proposito">Para ver con cuánta capacidad cuenta el sistema mes a mes, por tecnología y por planta.</p>
+      <div class="tarjeta">
+      <h3>¿Cuánta capacidad estuvo disponible?</h3>
       <p class="hallazgo" data-titular="disponibilidad"></p>
+      <p class="proposito">Para ver con cuánta capacidad cuenta el sistema mes a mes, por tecnología y por planta.</p>
       <figure class="grafico">
           <div class="grafico__cabeza"><figcaption>Disponibilidad real promedio por tecnología (MW)</figcaption><button type="button" class="enlace" data-csv="g-disp-tec">Descargar CSV</button></div>
           <div id="g-disp-tec" class="lienzo"></div>
@@ -542,13 +578,15 @@
           <div id="g-disp-planta" class="lienzo"></div>
           <p class="fuente">Fuente: XM Sinergox: DispoReal y CapEfecNeta del recurso elegido.</p>
         </figure>
+      </div>
     </div>
   </section>
   <section id="agentes" class="seccion">
     <div class="marco">
-      <h3>Agentes</h3>
-      <p class="proposito">Para ver quiénes participan y cuánto pesa cada agente o grupo empresarial en la generación y las transacciones.</p>
+      <div class="tarjeta">
+      <h3>¿Quién pesa más en el mercado?</h3>
       <p class="hallazgo" id="hallazgo-agentes"></p>
+      <p class="proposito">Para ver quiénes participan y cuánto pesa cada agente o grupo empresarial en la generación y las transacciones.</p>
       <form class="filtros" id="filtros-agentes" onsubmit="return false">
         <label>Variable
           <select id="f-metrica">
@@ -588,13 +626,15 @@
         </figure>
         <dl class="cifras" id="concentracion"></dl>
       </div>
+      </div>
     </div>
   </section>
   <section id="transacciones" class="seccion">
     <div class="marco">
-      <h3>Transacciones</h3>
-      <p class="proposito">Para ver cuánta energía se compra en bolsa y qué parte de la demanda está cubierta con contratos.</p>
+      <div class="tarjeta">
+      <h3>¿Cuánto se compró en bolsa y qué tan cubierta está la demanda?</h3>
       <p class="hallazgo" data-titular="bolsa"></p>
+      <p class="proposito">Para ver cuánta energía se compra en bolsa y qué parte de la demanda está cubierta con contratos.</p>
       <figure class="grafico">
           <div class="grafico__cabeza"><figcaption>Compras en bolsa del SIN: energía (GWh) y valor (miles de millones de COP)</figcaption><button type="button" class="enlace" data-csv="g-bolsa">Descargar CSV</button></div>
           <div id="g-bolsa" class="lienzo"></div>
@@ -606,13 +646,15 @@
           <div id="g-cobertura" class="lienzo"></div>
           <p class="fuente">Fuente: XM Sinergox: DemaCome y CompBolsNaciEner de los agentes con actividad de comercialización. Las barras suman la demanda comercial: la parte comprada en bolsa por comercializadores y el resto.</p>
         </figure>
+      </div>
     </div>
   </section>
   <section id="restricciones" class="seccion">
     <div class="marco">
-      <h3>Restricciones, desviaciones y AGC</h3>
-      <p class="proposito">Para ver cuánto cuestan las restricciones, que pagan los comercializadores y por tanto la demanda, cuánto representan por kWh, y cuánto liquidan los generadores por desviaciones y AGC.</p>
+      <div class="tarjeta">
+      <h3>¿Cuánto costaron las restricciones, desviaciones y AGC?</h3>
       <p class="hallazgo" data-titular="rest_tarifa"></p>
+      <p class="proposito">Para ver cuánto cuestan las restricciones, que pagan los comercializadores y por tanto la demanda, cuánto representan por kWh, y cuánto liquidan los generadores por desviaciones y AGC.</p>
       <figure class="grafico">
           <div class="grafico__cabeza"><figcaption>Precio de bolsa frente a restricciones por kWh de demanda comercial, mensual ($/kWh)</figcaption><button type="button" class="enlace" data-csv="g-rest-tarifa">Descargar CSV</button></div>
           <div id="g-rest-tarifa" class="lienzo"></div>
@@ -638,6 +680,7 @@
           <p class="fuente">Fuente: XM Sinergox: RestSinAliv y RestAliv del sistema. SIMEM 35d7ef: conceptos adicionados a través de restricciones, última versión de cada día, con el signo con que SIMEM los publica. Lo que esos conceptos no explican se muestra como diferencia, sin repartir. Solo meses con todos los días publicados en SIMEM.</p>
         </figure>
       </div>
+      </div>
     </div>
   </section>
   </div>
@@ -655,10 +698,11 @@
     </div>
   <section id="corto-plazo" class="seccion">
     <div class="marco">
-      <h3>La próxima semana según el CND</h3>
+      <div class="tarjeta">
+      <h3>¿Cómo se ve la semana que viene?</h3>
+      <p class="hallazgo" id="hallazgo-corto"></p>
       <p class="corte" data-corte="corto"></p>
       <p class="proposito">Para anticipar cómo quedarían los embalses y con qué se atendería la demanda en los próximos días, según la proyección semanal de corto plazo del Centro Nacional de Despacho para el SIN.</p>
-      <p class="hallazgo" id="hallazgo-corto"></p>
       <form class="filtros" onsubmit="return false"><label>Escenario del CND<select id="fc-caso"></select></label></form>
       <div class="rejilla rejilla--dos">
         <figure class="grafico">
@@ -672,14 +716,16 @@
           <p class="fuente">Fuente: SIMEM 06b8bc (proyección de balance energético de corto plazo, área SIN), última corrida: generación proyectada por tecnología, demanda y déficit, sumados por día para el escenario elegido.</p>
         </figure>
       </div>
+      </div>
     </div>
   </section>
   <section id="mediano-plazo" class="seccion">
     <div class="marco">
-      <h3>Los próximos dos años según el planeamiento energético</h3>
+      <div class="tarjeta">
+      <h3>¿Hay riesgo de déficit y a qué costo, en los próximos dos años?</h3>
+      <p class="hallazgo" id="hallazgo-mediano"></p>
       <p class="corte" data-corte="mediano"></p>
       <p class="proposito">Para ver si el CND proyecta riesgo de déficit, cómo evolucionarían las reservas de los embalses y qué costo marginal espera en las 104 semanas siguientes, con el rango entre los percentiles 5 y 95 de su análisis estocástico y sus casos determinísticos.</p>
-      <p class="hallazgo" id="hallazgo-mediano"></p>
       <div class="rejilla rejilla--dos">
         <figure class="grafico">
           <div class="grafico__cabeza"><figcaption id="cap-mp-reservas">Reservas de energía proyectadas del SIN (% de la capacidad útil)</figcaption><button type="button" class="enlace" data-csv="g-mp-reservas">Descargar CSV</button></div>
@@ -697,13 +743,15 @@
         <div id="g-mp-demanda" class="lienzo"></div>
         <p class="fuente">Fuente: SIMEM 596c1c (demanda, basada en la última proyección de la UPME) y f63b8b (déficit o demanda no atendida diaria promedio por caso), última publicación, área SIN.</p>
       </figure>
+      </div>
     </div>
   </section>
   <section id="sicep" class="seccion">
     <div class="marco">
-      <h3>Contratos con entrega futura</h3>
+      <div class="tarjeta">
+      <h3>¿A qué precio ya está vendida la energía futura?</h3>
+      <p class="hallazgo" data-titular="futuro"></p>
       <p class="corte" data-corte="sicep"></p>
-        <p class="hallazgo" data-titular="futuro"></p>
         <p class="proposito">Convocatorias del SICEP para el mercado regulado y contratos entre agentes. Para saber a qué precio quedó comprometida la energía del mercado regulado en los próximos meses, cómo se compara con los contratos entre agentes y qué tan dispersos son esos precios entre comercializadores.</p>
         <p class="hallazgo hallazgo--menor" id="hallazgo-sicep"></p>
         <dl class="cifras cifras--fila" id="cifras-sicep"></dl>
@@ -727,17 +775,20 @@
           <div id="t-sicep-com" class="tabla tabla--alta"></div>
           <p class="fuente">Fuente: SIMEM dac3c5: precios futuros de los contratos de convocatorias del SICEP para el mercado regulado por comercializador, última publicación. PPP de 12 meses = promedio simple de los PPP mensuales publicados (SIMEM no publica la energía por mes en este conjunto).</p>
         </figure>
+      </div>
     </div>
   </section>
   <section id="upme" class="seccion">
     <div class="marco">
-      <h3>Proyección de demanda de la UPME</h3>
+      <div class="tarjeta">
+      <h3>¿Cuánta demanda habrá?</h3>
       <p class="hallazgo" data-titular="upme"></p>
       <figure class="grafico">
           <div class="grafico__cabeza"><figcaption id="cap-upme">Demanda real del SIN y proyección de la UPME (GWh por mes)</figcaption><button type="button" class="enlace" data-csv="g-upme">Descargar CSV</button></div>
           <div id="g-upme" class="lienzo"></div>
           <p class="fuente">Fuente: XM Sinergox: DemaSIN y EscDemUPMEBajo, EscDemUPMEMedio, EscDemUPMEAlto (proyección de demanda de energía de la UPME). XM SIMEM c10ec7: DemandaUPME, demanda total proyectada por la UPME (escenario medio de la última proyección, hasta 60 meses), que extiende el escenario medio donde Sinergox ya no publica. Donde ambas fuentes coinciden en el mes, se usa Sinergox.</p>
         </figure>
+      </div>
     </div>
   </section>
   </div>

@@ -330,3 +330,85 @@ button, select, input { font: inherit; color: inherit; }
 .resumen__fechas { list-style: none; margin: .4rem 0 0; padding: .5rem 0 0; border-top: 1px solid var(--linea); font-size: .8rem; color: var(--gris); }
 .resumen__fechas li { display: flex; justify-content: space-between; gap: .8rem; padding: .12rem 0; }
 .resumen__fechas strong { color: var(--navy); font-weight: 600; white-space: nowrap; }
+
+/* =====================================================================
+   Diseño de la maqueta: portada en tres tiempos, resumen para la presidencia,
+   cabeceras de banda con su color y cada bloque en una tarjeta que abre con
+   la pregunta de negocio y el titular que sale de los datos.
+   ===================================================================== */
+:root, [data-tema="claro"] { --banda-mes: #6F93C8; --banda-diario: #0050B6; --banda-futuro: #91D9EA; --tarjeta: #FFFFFF; }
+[data-tema="oscuro"] { --banda-mes: #7F9FD0; --banda-diario: #5B9BFF; --banda-futuro: #6CCBE3; --tarjeta: #0D1A2E; }
+
+/* encabezado: marca */
+.sitio { display: inline-flex; align-items: center; gap: .65rem; text-decoration: none; }
+.sitio__marca { width: 30px; height: 30px; flex: none; }
+.sitio__marca rect:nth-child(1) { fill: var(--celeste); } .sitio__marca rect:nth-child(2) { fill: var(--azul-medio); }
+.sitio__marca rect:nth-child(3) { fill: var(--azul); } .sitio__marca rect:nth-child(4) { fill: var(--navy); }
+.sitio span { display: grid; line-height: 1.2; font-weight: 800; color: var(--navy); }
+.sitio small { font-size: .78rem; font-weight: 500; color: var(--gris); }
+@media (max-width: 900px) { .sitio small { display: none; } }
+
+/* portada */
+.portada { padding: 3.5rem 0 3rem; background: var(--fondo-suave); border-bottom: 1px solid var(--linea); }
+.portada h1 { max-width: 20ch; font-size: clamp(2rem, 4.6vw, 2.9rem); line-height: 1.1; font-weight: 800; letter-spacing: -.01em; color: var(--navy); }
+.portada__intro { margin: .9rem 0 0; max-width: 60ch; font-size: 1.15rem; line-height: 1.55; color: var(--tinta); opacity: .85; }
+.tiempos { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1.25rem; margin-top: 2.5rem; }
+.tiempo { display: block; padding: 1.25rem 1.4rem; background: var(--tarjeta); border: 1px solid var(--linea); border-top: 5px solid var(--banda-diario); border-radius: 10px; color: inherit; text-decoration: none; }
+.tiempo--mes { border-top-color: var(--banda-mes); } .tiempo--futuro { border-top-color: var(--banda-futuro); }
+.tiempo:hover { border-color: var(--azul); }
+.tiempo__rotulo { display: block; font-size: .875rem; color: var(--gris); }
+.tiempo__fecha { display: block; font-size: 1.75rem; line-height: 1.2; font-weight: 800; color: var(--navy); }
+.tiempo p { margin: .6rem 0 0; font-size: .95rem; color: var(--tinta); opacity: .85; }
+.tiempo__filas { margin-top: .7rem; display: grid; gap: .35rem; font-size: .875rem; }
+.tiempo__filas div { display: flex; justify-content: space-between; gap: .75rem; padding-bottom: .3rem; border-bottom: 1px solid var(--linea); }
+.tiempo__filas div:last-child { border-bottom: 0; padding-bottom: 0; }
+.tiempo__filas strong { white-space: nowrap; color: var(--navy); }
+.portada__sub { margin: 2.75rem 0 .9rem; font-size: 1.35rem; font-weight: 700; color: var(--navy); }
+.presidencia { display: grid; grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr)); gap: 1px; background: var(--linea); border: 1px solid var(--linea); border-radius: 10px; overflow: hidden; }
+.presidencia__celda { display: grid; align-content: start; gap: .15rem; padding: 1.1rem 1.25rem; background: var(--tarjeta); }
+.presidencia__rotulo { font-size: .875rem; color: var(--gris); }
+.presidencia__valor { font-size: 2.1rem; line-height: 1.15; font-weight: 800; color: var(--azul); }
+.presidencia__valor small { font-size: .95rem; font-weight: 600; color: var(--gris); }
+.presidencia__valor--alerta { color: var(--rojo); }
+.presidencia__nota { font-size: .8rem; color: var(--gris); }
+.portada__titular { margin: 1.25rem 0 1.5rem; font-size: 1.05rem; font-weight: 600; color: var(--navy); }
+.portada__titular:empty { display: none; }
+.portada .tarjeta .grafico { margin-bottom: 0; }
+
+/* cabeceras de banda: título grande y una línea del color de la banda */
+.banda { margin-top: 3.5rem; }
+.banda__cabeza { background: none; border-top: 0; padding: 0; }
+.banda__fila { padding-bottom: .9rem; border-bottom: 2px solid var(--banda-diario); align-items: baseline; }
+#mes .banda__fila { border-bottom-color: var(--banda-mes); }
+#futuro .banda__fila { border-bottom-color: var(--banda-futuro); }
+.banda__titulo { font-size: clamp(1.7rem, 3.4vw, 2.15rem); font-weight: 800; color: var(--navy); }
+.banda__fecha { display: inline; margin: 0; font-size: 1.05rem; font-weight: 600; color: var(--tinta); letter-spacing: 0; }
+.banda__fecha::before { content: ""; }
+.banda__alcance { margin-top: .35rem; }
+.temas { padding-top: 1.1rem; }
+
+/* sub-bandas: información operativa y comercial */
+.subbanda { padding-top: 2.5rem; }
+.subbanda__titulo { padding-bottom: 0; border-bottom: 0; font-size: 1.45rem; font-weight: 700; color: var(--tinta); }
+
+/* cada bloque en una tarjeta: la pregunta arriba, en pequeño; el titular de los datos, en negrita */
+.seccion { padding: 1.25rem 0 0; }
+.banda .seccion:first-of-type, .subbanda + .seccion { padding-top: 1.25rem; }
+.tarjeta { padding: 1.4rem 1.5rem 1.2rem; background: var(--tarjeta); border: 1px solid var(--linea); border-radius: 10px; }
+@media (max-width: 600px) { .tarjeta { padding: 1.1rem 1rem 1rem; } }
+.seccion h3 { margin: 0 0 .2rem; padding-top: 0; border-top: 0; font-size: .95rem; line-height: 1.4; font-weight: 600; color: var(--gris); }
+.seccion .hallazgo { margin: 0 0 1rem; max-width: 70ch; font-size: 1.2rem; line-height: 1.45; font-weight: 700; color: var(--tinta); }
+.seccion .hallazgo:empty { display: none; }
+.seccion .hallazgo--menor { margin: 1.5rem 0 1rem; font-size: 1.02rem; font-weight: 600; }
+.seccion .hallazgo--pegado { margin-top: -.6rem; }
+.seccion .proposito { margin: 0 0 1.1rem; font-size: .9rem; }
+.seccion .corte { margin: 0 0 .6rem; font-size: .85rem; }
+.tarjeta .grafico:last-child { margin-bottom: 0; }
+.seccion--indicadores .tarjeta { padding: 0; overflow: hidden; }
+.seccion--indicadores .tablero { border-top: 0; }
+.metodologia__titulo { border-top: 0; }
+/* la línea de color de la banda va al ancho del contenido, igual que las tarjetas */
+.banda__fila { border-bottom: 0; background: linear-gradient(var(--banda-diario), var(--banda-diario)) center bottom / calc(100% - 4rem) 2px no-repeat; }
+#mes .banda__fila { background-image: linear-gradient(var(--banda-mes), var(--banda-mes)); }
+#futuro .banda__fila { background-image: linear-gradient(var(--banda-futuro), var(--banda-futuro)); }
+@media (max-width: 600px) { .banda__fila { background-size: calc(100% - 2.2rem) 2px; } }

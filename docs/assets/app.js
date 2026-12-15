@@ -122,38 +122,47 @@
     // portada: el titular es el mes cerrado; debajo, un resumen por banda de tiempo con su propia fecha
     const pm = D.precio.mensual, ip = pm.actual.length - 1, dm = D.demanda, id = dm.var.length - 1;
     const kEsc = (D.precio.kpis || []).find((x) => /escasez/i.test(x.rotulo));
-    $("titular-principal").textContent = `Bolsa en ${G.fmt(pm.actual[ip], 0)} $/kWh en ${m.mes}` +
-      (kEsc ? `, ${kEsc.valor}% del precio de escasez de activación` : "");
+    $("portada-titular").textContent = `Mes cerrado: bolsa en ${G.fmt(pm.actual[ip], 0)} $/kWh en ${m.mes}` +
+      (kEsc ? `, ${kEsc.valor}% del precio de escasez de activación.` : ".");
     const kpi = (re) => (D.kpis || []).find((x) => re.test(x.rotulo));
     const kFwd = kpi(/^Contratos con entrega futura/), kCob = kpi(/^Cobertura/), u = D.ultimo_dia || {};
     const fut = m.futuro || (D.sicep && D.sicep.x ? { desde: D.sicep.x[0], publicacion: D.sicep.publicacion } : {});
     const signo = (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + G.fmt(Math.abs(v), 1);
-    const col = (href, titulo, fecha, filas) => `<section class="resumen__col"><a class="resumen__cabeza" href="${href}">` +
-      `<span>${esc(titulo)}</span><small>${esc(fecha)}</small></a><dl>` +
-      filas.filter(Boolean).map(([t, v, un]) => `<div><dt>${esc(t)}</dt><dd>${esc(v)}<small>${esc(un)}</small></dd></div>`).join("") + "</dl></section>";
-    $("resumen").innerHTML = [
-      col("#diario", "Operación diaria", rangoDiario(), [
-        hay(u.precio) && ["Precio de bolsa, " + diaCorto(m.corte_diario_iso), G.fmt(u.precio, 1), "$/kWh"],
-        hay(u.embalse) && ["Volumen útil de los embalses", G.fmt(u.embalse, 1), "%"],
-        u.estatuto && ["Estatuto de desabastecimiento", u.estatuto, ""]]),
-      col("#mes", "Mes cerrado", mesLargo(m.corte_tx_iso), [
-        ["Precio de bolsa promedio", G.fmt(pm.actual[ip], 1), "$/kWh"],
-        hay(dm.var[id]) && ["Demanda del SIN frente al año anterior", signo(dm.var[id]), "%"],
-        kCob && ["Cobertura de la demanda comercial", kCob.valor, "%"]]),
-      col("#futuro", "Proyecciones", fut.desde ? `Entregas desde ${fut.desde}` : "Sin publicación de SIMEM", [
-        kFwd && kFwd.valor !== "n.d." && ["Contratos entre agentes, 12 meses", kFwd.valor, "$/kWh"],
-        kFwd && kFwd.valor !== "n.d." && ["Frente a la bolsa del mes cerrado", kFwd.variacion.split(" ")[0], ""],
-        embCP() && [`Embalses proyectados por el CND al ${diaCorto(embCP().f).replace(/ de \d{4}$/, "")}`, embCP().txt, "%"]]),
+    const sinAnio = (iso) => diaCorto(iso).replace(/ de \d{4}$/, "").replace(/ \d{4}$/, "");
+    const hoyIso = new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10);
+    const filas = (rs) => `<div class="tiempo__filas">${rs.filter(Boolean).map(([t, f]) => `<div><span>${esc(t)}</span><strong>${esc(f)}</strong></div>`).join("")}</div>`;
+    // tres tarjetas, una por banda de tiempo, en el orden en que XM publica: lo cerrado, lo reciente y lo que viene
+    const P = D.proyecciones || {}, cpE = (P.corto || {}).embalse, mpR = (P.mediano || {}).reservas;
+    const ultX = (o) => (o && o.x && o.x.length ? o.x[o.x.length - 1] : null);
+    const mesAnio = (c) => { const [mm, aa] = c.split("-"); return `${mm} 20${aa}`; };
+    const mesCorto = (iso) => { const [a, mm] = iso.split("-"); return `${Object.keys(MES_C)[+mm - 1]} ${a}`; };
+    const finSicep = D.sicep && D.sicep.x && D.sicep.x.length ? D.sicep.x[D.sicep.x.length - 1] : null;
+    const finUpme = D.demanda && D.demanda.upme && D.demanda.upme.x ? D.demanda.upme.x[D.demanda.upme.x.length - 1] : null;
+    const anioFin = [finSicep, finUpme].filter(Boolean).map((c) => +("20" + c.split("-")[1])).concat(mpR ? [+ultX(mpR).slice(0, 4)] : []);
+    $("tiempos").innerHTML = [
+      `<a class="tiempo tiempo--mes" href="#mes"><span class="tiempo__rotulo">Mes cerrado</span><span class="tiempo__fecha">${esc(mesLargo(m.corte_tx_iso).toLowerCase())}</span>` +
+        `<p>Transacciones liquidadas, frente al mismo mes del año anterior y a los últimos 12 meses.</p></a>`,
+      `<a class="tiempo tiempo--diario" href="#diario"><span class="tiempo__rotulo">Operación diaria</span><span class="tiempo__fecha">${esc(rangoDiario())}</span>` +
+        filas(fechasDiarias().map(([t, f]) => [t, f >= hoyIso ? "hoy" : sinAnio(f)])) + "</a>",
+      `<a class="tiempo tiempo--futuro" href="#futuro"><span class="tiempo__rotulo">Proyecciones</span><span class="tiempo__fecha">${anioFin.length ? `próxima semana a ${Math.max(...anioFin)}` : "próximos meses"}</span>` +
+        filas([cpE && ["Corto plazo del CND", `hasta ${sinAnio(ultX(cpE))}`], mpR && ["Mediano plazo energético", `hasta ${mesCorto(ultX(mpR))}`],
+          finSicep && ["Contratos con entrega futura", `hasta ${mesAnio(finSicep)}`], finUpme && ["Escenarios de demanda de la UPME", `hasta ${mesAnio(finUpme)}`]]) + "</a>",
     ].join("");
-    const fd = fechasDiarias();
-    if (fd.length) {
-      const colD = $("resumen").querySelector(".resumen__col");
-      colD.insertAdjacentHTML("beforeend", `<ul class="resumen__fechas">${fd.map(([t, f]) => `<li><span>${esc(t)}</span><strong>${esc(diaCorto(f).replace(/ de \d{4}$/, ""))}</strong></li>`).join("")}</ul>`);
-    }
+    // resumen para la presidencia: cinco cifras, cada una con su fecha
+    const esc_ = ((D.comparativo || {}).comercial || []).find((f) => f.k === "escasez");
+    const pctEsc = hay(u.precio) && esc_ && esc_.d.v ? (u.precio / esc_.d.v) * 100 : null;
+    const riesgo = u.estatuto && !/normal/i.test(u.estatuto);
+    const celda = (rot, val, uni, nota, cls) => `<div class="presidencia__celda"><span class="presidencia__rotulo">${esc(rot)}</span>` +
+      `<span class="presidencia__valor${cls ? " " + cls : ""}">${esc(val)}${uni ? `<small>${esc(uni)}</small>` : ""}</span><span class="presidencia__nota">${esc(nota)}</span></div>`;
+    $("presidencia").innerHTML = [
+      hay(u.precio) && celda("Precio de bolsa", G.fmt(u.precio, 1), " $/kWh", `${diaLargo(m.corte_diario_iso)}` + (hay(pctEsc) ? `; ${G.fmt(pctEsc, 0)}% del precio de escasez de activación` : "")),
+      hay(u.embalse) && celda("Embalses del SIN", G.fmt(u.embalse, 1), " %", `volumen útil, ${u.embalse_fecha}`),
+      u.estatuto && celda("Estatuto de desabastecimiento", u.estatuto, "", `condición del sistema, ${u.estatuto_fecha}`, riesgo ? "presidencia__valor--alerta" : ""),
+      hay(dm.var[id]) && celda("Demanda del SIN", signo(dm.var[id]), " %", `${m.mes} frente al año anterior; ${G.fmt(dm.actual[id], 0)} GWh`),
+      kCob && celda("Cobertura con contratos", kCob.valor, " %", `demanda comercial, ${m.mes}`),
+    ].filter(Boolean).join("");
     const fallas = m.fallas || [];
-    $("contexto").textContent = "XM publica los datos con rezagos distintos: la operación del día llega en pocos días y las transacciones del mes, " +
-      "al mes siguiente. Por eso la página está ordenada en tres bandas, cada una con su fecha de corte." +
-      (fallas.length ? " Algunas consultas no respondieron en esta actualización; ver Metodología." : "");
+    if (fallas.length) $("contexto").textContent += " Algunas consultas no respondieron en esta actualización; ver Metodología.";
     document.querySelectorAll("[data-titular]").forEach((h) => { if (h.id !== "hallazgo-agentes") h.textContent = D.titulares[h.dataset.titular] || ""; });
     $("pie-texto").textContent = `Fuente: XM, API Sinergox (servapibi.xm.com.co) y SIMEM (simem.co). Periodo disponible: ${m.periodo}. ` +
       `Actualizado automáticamente el ${m.generado}, hora de Colombia.`;
