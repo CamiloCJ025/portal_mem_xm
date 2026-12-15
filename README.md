@@ -5,6 +5,18 @@ contratos, demanda, embalses, aportes, generación, transacciones y costos del s
 
 **Sitio:** https://camilocj025.github.io/portal_mem_xm/
 
+## Documentación
+
+Instructivos para modificar, ajustar y mantener el portal, escritos para quien llega nuevo al proyecto, en
+[`documentacion/`](documentacion/README.md):
+
+1. [Cómo funciona](documentacion/01-como-funciona.md)
+2. [Trabajar en su computador](documentacion/02-trabajar-en-local.md)
+3. [Cambios frecuentes](documentacion/03-cambios-frecuentes.md)
+4. [Mantenimiento](documentacion/04-mantenimiento.md)
+5. [Solución de problemas](documentacion/05-solucion-de-problemas.md)
+6. [Glosario](documentacion/06-glosario.md)
+
 ## Cómo funciona
 
 ```
