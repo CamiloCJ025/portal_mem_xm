@@ -172,3 +172,71 @@ def cnd_mensual(pron: pd.DataFrame, real_h: pd.Series) -> dict:
             "perfil_pron": [_r(v, 0) for v in perfil_p], "perfil_real": [_r(v, 0) for v in perfil_r],
             "mape_h": _r(err.abs().mean(), 2) if len(err) else None, "sesgo_h": _r(err.mean(), 2) if len(err) else None,
             "horas_comparadas": int(len(err)), "pron_total": _r(ph.sum() / 1000, 1), "real_total": _r(rh.sum() / 1000, 1) if rh.notna().sum() == len(horas) else None}
+
+
+# ---------------------------------------------------------------------- proyecciones del CND (SIMEM)
+SIN = "Are0010"          # área operativa que SIMEM usa para el Sistema Interconectado Nacional completo
+
+
+def _ultima(df: pd.DataFrame, col: str) -> pd.DataFrame:
+    if df.empty or col not in df:
+        return df
+    f = pd.to_datetime(df[col])
+    return df[f == f.max()]
+
+
+def corto_plazo(balance: pd.DataFrame, embalse: pd.DataFrame) -> dict:
+    """Última corrida semanal del CND a 7 días para el SIN: embalse agregado proyectado (8d3ccd) y balance energético
+    (06b8bc: demanda, generación por tecnología y déficit), por escenario. Energía diaria en GWh."""
+    out = {}
+    e = _ultima(embalse, "FechaEjecucion")
+    if len(e):
+        e = e[(e.get("AreaOperativa", SIN) == SIN) & (e.get("CodigoVariable", "VolumenUtilPorcentaje") == "VolumenUtilPorcentaje")]
+        e = e.assign(FH=pd.to_datetime(e["FechaHora"]), v=_num(e, "Valor") * 100)
+        dias = sorted(e["FH"].dt.normalize().unique())
+        out["embalse"] = {"x": [pd.Timestamp(d).strftime("%Y-%m-%d") for d in dias], "casos": {
+            str(c): [_r(g[g["FH"].dt.normalize() == d].sort_values("FH")["v"].iloc[-1], 1) if (g["FH"].dt.normalize() == d).any() else None for d in dias]
+            for c, g in e.groupby("NombreCaso")}, "ejecucion": str(pd.to_datetime(e["FechaEjecucion"]).max().date()) if len(e) else None}
+    b = _ultima(balance, "FechaEjecucion")
+    if len(b):
+        b = b[b.get("AreaOperativa", SIN) == SIN].assign(FH=pd.to_datetime(b["FechaHora"]), v=_num(b, "Valor"))
+        b["dia"] = b["FH"].dt.normalize()
+        dias = sorted(b["dia"].unique())
+        casos = {}
+        for c, g in b.groupby("NombreCaso"):
+            gen = g[g["CodigoVariable"] == "GeneracionProyectada"]
+            tec = gen.groupby(["TipoGeneracion", "dia"])["v"].sum().unstack(0).reindex(dias) * GWH
+            casos[str(c)] = {
+                "demanda": [_r(x, 1) for x in (g[g["CodigoVariable"] == "Demanda"].groupby("dia")["v"].sum().reindex(dias) * GWH)],
+                "deficit": [_r(x, 3) for x in (g[g["CodigoVariable"] == "Deficit"].groupby("dia")["v"].sum().reindex(dias) * GWH)],
+                "generacion": {str(t): [_r(x, 1) for x in tec[t]] for t in tec.columns},
+            }
+        out["balance"] = {"x": [pd.Timestamp(d).strftime("%Y-%m-%d") for d in dias], "casos": casos,
+                          "ejecucion": str(pd.to_datetime(b["FechaEjecucion"]).max().date())}
+    return out
+
+
+def mediano_plazo(cmg: pd.DataFrame, reservas: pd.DataFrame, deficit: pd.DataFrame, demanda: pd.DataFrame) -> dict:
+    """Última publicación del planeamiento energético de mediano plazo (104 semanas) para el SIN: costo marginal
+    (USD/kWh, 82ae92), reservas en % de la capacidad útil (509acf), déficit (f63b8b) y demanda (596c1c), por caso."""
+    out = {}
+
+    def por_caso(df, col_v, col_f, escala=1.0, dec=3):
+        d = _ultima(df, "FechaPublicacion")
+        if d.empty or col_v not in d:
+            return None
+        d = d[d.get("CodigoAreaOperativa", SIN) == SIN].assign(F=pd.to_datetime(d[col_f]), v=_num(d, col_v) * escala)
+        x = sorted(d["F"].unique())
+        nombre = (d["NombreCaso"] if "NombreCaso" in d else pd.Series("SIN", index=d.index)).astype(str)
+        tab = d.assign(caso=nombre).groupby(["caso", "F"])["v"].mean().unstack(0).reindex(x)
+        return {"x": [pd.Timestamp(f).strftime("%Y-%m-%d") for f in x], "casos": {c: [_r(v, dec) for v in tab[c]] for c in tab.columns},
+                "publicacion": str(pd.to_datetime(d["FechaPublicacion"]).max().date())}
+
+    for k, df, col_v, col_f, esc, dec in (("costo_marginal", cmg, "CostoMarginal", "FechaInicio", 1.0, 4),
+                                          ("reservas", reservas, "ReservasPorcentaje", "Fecha", 100.0, 1),
+                                          ("deficit", deficit, "Deficit", "FechaInicio", GWH, 3),
+                                          ("demanda", demanda, "DemandaSIN", "FechaInicio", GWH, 1)):
+        r = por_caso(df, col_v, col_f, esc, dec)
+        if r:
+            out[k] = r
+    return out

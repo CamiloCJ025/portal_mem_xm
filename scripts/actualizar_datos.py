@@ -399,6 +399,12 @@ def construir(xm: XM, sm: SIMEM, fin: date | None, piso: date | None = None) -> 
     dna = sm.dataset("3C77AF", d_ini, hoy_sm)
     cm_desp = sm.dataset("29f060", d_ini, hoy_sm + timedelta(days=1))
     cm_redesp = sm.dataset("03e35f", d_ini, hoy_sm)
+    log.info("SIMEM: proyecciones del CND a corto y mediano plazo…")
+    cp_balance = sm.dataset("06b8bc", hoy_sm - timedelta(days=2), hoy_sm + timedelta(days=12))
+    cp_embalse = sm.dataset("8d3ccd", hoy_sm - timedelta(days=2), hoy_sm + timedelta(days=12))
+    fin_mp = hoy_sm + timedelta(days=735)                                    # 104 semanas
+    mp = {k: sm.dataset(ds, hoy_sm, fin_mp, paso=3) for k, ds in
+          (("cmg", "82ae92"), ("reservas", "509acf"), ("deficit", "f63b8b"), ("demanda", "596c1c"))}
     log.info("Compras y ventas en bolsa por agente, días recientes…")
     cb_dia = xm.horaria("CompBolsNaciEner", "Agente", d_ini, corte_d)
     vb_dia = xm.horaria("VentBolsNaciEner", "Agente", d_ini, corte_d)
@@ -970,6 +976,8 @@ def construir(xm: XM, sm: SIMEM, fin: date | None, piso: date | None = None) -> 
     operacion = {"intercambios": SEC.intercambios(expo, impo, dias_op), "dna": SEC.demanda_no_atendida(dna, dias_op),
                  "costo_marginal": SEC.costo_marginal(cm_desp, cm_redesp, dias_op)}
     bolsa_dia = SEC.bolsa_agentes(cb_dia, vb_dia, nombres, grupos, actividad)
+    proyecciones = {"corto": SEC.corto_plazo(cp_balance, cp_embalse),
+                    "mediano": SEC.mediano_plazo(mp["cmg"], mp["reservas"], mp["deficit"], mp["demanda"])}
 
     X12 = [mes_c(p) for p in idx12]
     return {
@@ -1032,6 +1040,7 @@ def construir(xm: XM, sm: SIMEM, fin: date | None, piso: date | None = None) -> 
         "comparativo": comparativo,
         "operacion": operacion,
         "bolsa_dia": bolsa_dia,
+        "proyecciones": proyecciones,
         "sicep": sicep,
         "cnd": cnd,
         "pruebas": pruebas,

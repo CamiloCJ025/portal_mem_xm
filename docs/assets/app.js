@@ -697,6 +697,65 @@
     $("hallazgo-operacion").textContent = partes.length ? partes.join("; ").replace(/^./, (c) => c.toUpperCase()) + "." : "";
   }
 
+  // ---------------- proyecciones del CND: corto plazo (próxima semana) y mediano plazo (104 semanas)
+  const nombreCaso = (c) => String(c).replace(/^_/, "").replace(/_/g, " ");
+  function cortoPlazo() {
+    const P = (D.proyecciones || {}).corto || {}, C = paleta(), L = (n, v, c, ex) => Object.assign({ n, v, c, tipo: "linea" }, ex || {});
+    const E = P.embalse, B = P.balance, cC = document.querySelector('[data-corte="corto"]');
+    if (!E && !B) { ["g-cp-embalse", "g-cp-balance"].forEach((id) => G.vacio($(id), "Este dato aparecerá con la próxima actualización.")); if (cC) cC.textContent = ""; return; }
+    const ej = (E && E.ejecucion) || (B && B.ejecucion);
+    const fin = (E || B).x[(E || B).x.length - 1];
+    if (cC) cC.textContent = `Corrida del ${diaLargo(ej)}, con horizonte al ${diaLargo(fin)}. El CND la publica cada semana.`;
+    const cols = [C.azul, C.navy, C.celeste, C.ambar, C.gris];
+    if (E) G.dibujar($("g-cp-embalse"), { x: E.x, fechas: true, dec: 1, suf: "%", cero: false, series: Object.entries(E.casos).map(([c, v], i) => L(nombreCaso(c), v, cols[i % cols.length], { grosor: 2 })) });
+    else G.vacio($("g-cp-embalse"));
+    const sc = $("fc-caso");
+    if (B && !sc.dataset.listo) { const cs = Object.keys(B.casos); sc.innerHTML = cs.map((c) => `<option value="${esc(c)}">${esc(nombreCaso(c))}</option>`).join(""); sc.value = cs[Math.floor(cs.length / 2)] || cs[0]; sc.dataset.listo = "1"; }
+    const caso = B && B.casos[sc.value];
+    if (caso) {
+      const TEC = { Hidraulica: ["Hidráulica", C.azul], Termica: ["Térmica", C.navy], Solar: ["Solar", C.verde], Eolica: ["Eólica", C.celeste] };
+      G.dibujar($("g-cp-balance"), { x: B.x, fechas: true, apiladas: true, dec: 1, suf: " GWh", series: [
+        ...Object.entries(caso.generacion).map(([t, v]) => ({ n: (TEC[t] || [t])[0], v, c: (TEC[t] || [0, C.gris])[1], tipo: "barra" })),
+        L("Demanda", caso.demanda, C.rojo, { grosor: 2 }),
+        ...(caso.deficit.some((v) => v > 0) ? [L("Déficit", caso.deficit, C.ambar, { dash: "4 3" })] : [])] });
+    } else G.vacio($("g-cp-balance"));
+    const partes = [];
+    if (E) { const ult = Object.entries(E.casos).map(([c, v]) => [c, [...v].reverse().find(hay)]).filter(([, v]) => hay(v));
+      if (ult.length) partes.push(`Al ${diaLargo(E.x[E.x.length - 1])} el CND proyecta los embalses del SIN entre ${G.fmt(Math.min(...ult.map((u) => u[1])), 1)}% y ${G.fmt(Math.max(...ult.map((u) => u[1])), 1)}% según el escenario`); }
+    if (B) { const def = Object.values(B.casos).flatMap((c) => c.deficit).filter(hay); partes.push(def.some((v) => v > 0) ? `algún escenario proyecta déficit, con un máximo de ${G.fmt(Math.max(...def), 3)} GWh en un día` : "ningún escenario proyecta déficit en la semana"); }
+    $("hallazgo-corto").textContent = partes.length ? partes.join("; ") + "." : "";
+  }
+  function medianoPlazo() {
+    const P = (D.proyecciones || {}).mediano || {}, C = paleta(), cC = document.querySelector('[data-corte="mediano"]');
+    const L = (n, v, c, ex) => Object.assign({ n, v, c, tipo: "linea" }, ex || {});
+    const pub = (P.reservas || P.costo_marginal || P.demanda || {}).publicacion;
+    if (cC) cC.textContent = pub ? `Publicación del ${diaLargo(pub)}. SIMEM actualiza el estudio cada semana.` : "";
+    const serie = (o, id, suf, dec) => {
+      if (!o) { G.vacio($(id), "Este dato aparecerá con la próxima actualización."); return; }
+      const cs = o.casos, det = Object.keys(cs).filter((c) => !/^Percentil|^Promedio/.test(c));
+      G.dibujar($(id), { x: o.x, fechas: true, dec, suf, cero: false, series: [
+        ...(cs["Percentil 95"] ? [L("Percentil 95", cs["Percentil 95"], C.claro, { dash: "4 3" })] : []),
+        ...(cs["Promedio"] ? [L("Promedio estocástico", cs["Promedio"], C.azul, { grosor: 2.4 })] : []),
+        ...(cs["Percentil 5"] ? [L("Percentil 5", cs["Percentil 5"], C.claro, { dash: "4 3" })] : []),
+        ...det.map((c, i) => L(`Caso ${nombreCaso(c)}`, cs[c], [C.navy, C.ambar, C.verde, C.gris][i % 4], { grosor: 1.3 }))] });
+    };
+    serie(P.reservas, "g-mp-reservas", "%", 1);
+    serie(P.costo_marginal, "g-mp-cmg", " USD/kWh", 3);
+    if (P.demanda) {
+      const dm = Object.values(P.demanda.casos)[0], df = P.deficit;
+      const maxDef = df ? df.x.map((_, i) => Math.max(0, ...Object.values(df.casos).map((v) => v[i] || 0))) : null;
+      G.dibujar($("g-mp-demanda"), { x: P.demanda.x, fechas: true, dec: 1, suf: " GWh", dec2: 3, suf2: " GWh", cero: false, series: [
+        L("Demanda del SIN", dm, C.azul, { grosor: 2 }), ...(maxDef ? [{ n: "Déficit, máximo entre casos (eje derecho)", v: maxDef, c: C.rojo, tipo: "barra", eje: 2 }] : [])] });
+    } else G.vacio($("g-mp-demanda"), "Este dato aparecerá con la próxima actualización.");
+    const partes = [];
+    if (P.deficit) { const todos = Object.values(P.deficit.casos).flat().filter(hay); partes.push(todos.some((v) => v > 0) ? `al menos un caso proyecta déficit, con un máximo de ${G.fmt(Math.max(...todos), 3)} GWh por día` : "ningún caso proyecta déficit en el horizonte"); }
+    if (P.reservas && P.reservas.casos["Promedio"]) { const v = P.reservas.casos["Promedio"], p5 = P.reservas.casos["Percentil 5"] || [];
+      const i = v.reduce((k, x, j) => (hay(x) && (k < 0 || x < v[k]) ? j : k), -1);
+      if (i >= 0) partes.push(`en el promedio estocástico las reservas bajan hasta ${G.fmt(v[i], 1)}% la semana del ${diaLargo(P.reservas.x[i])}` + (hay(p5[i]) ? ` (${G.fmt(p5[i], 1)}% en el percentil 5)` : "")); }
+    if (P.costo_marginal && P.costo_marginal.casos["Promedio"]) { const v = P.costo_marginal.casos["Promedio"].filter(hay); if (v.length) partes.push(`el costo marginal promedio proyectado va de ${G.fmt(Math.min(...v), 3)} a ${G.fmt(Math.max(...v), 3)} USD/kWh`); }
+    $("hallazgo-mediano").textContent = partes.length ? partes.join("; ").replace(/^./, (c) => c.toUpperCase()) + "." : "";
+  }
+
   // ---------------- compras y ventas en bolsa por agente, con filtros de negocio y empresa
   function bolsaAgentes() {
     const sp = $("fb-periodo"), bd = D.bolsa_dia || {};
@@ -897,6 +956,8 @@
     comparativos();
     operacion();
     bolsaAgentes();
+    cortoPlazo();
+    medianoPlazo();
     reciente();
 
     const b = D.bolsa;
@@ -1042,6 +1103,7 @@
     $("f-buscar").addEventListener("input", () => agentes(paleta()));
     ["fb-periodo", "fb-empresa", "fb-nivel", "fb-top"].forEach((id) => $(id).addEventListener("change", () => D && bolsaAgentes()));
     $("fb-negocio").addEventListener("change", () => { $("fb-empresa").value = ""; if (D) bolsaAgentes(); });
+    $("fc-caso").addEventListener("change", () => D && cortoPlazo());
     document.querySelectorAll("[data-comparar]").forEach((b) => b.addEventListener("click", () => {
       S.comparar = b.dataset.comparar; guardar("mem-comparar", S.comparar); if (D) comparativos();
     }));

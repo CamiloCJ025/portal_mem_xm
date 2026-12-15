@@ -653,6 +653,52 @@
         <div class="segmentado" role="group" aria-label="Horizonte"><span class="segmentado__rotulo">Horizonte</span><button type="button" data-hsicep="12">12 meses</button><button type="button" data-hsicep="24">24 meses</button><button type="button" data-hsicep="60">60 meses</button></div>
       </div>
     </div>
+  <section id="corto-plazo" class="seccion">
+    <div class="marco">
+      <h3>La próxima semana según el CND</h3>
+      <p class="corte" data-corte="corto"></p>
+      <p class="proposito">Para anticipar cómo quedarían los embalses y con qué se atendería la demanda en los próximos días, según la proyección semanal de corto plazo del Centro Nacional de Despacho para el SIN.</p>
+      <p class="hallazgo" id="hallazgo-corto"></p>
+      <form class="filtros" onsubmit="return false"><label>Escenario del CND<select id="fc-caso"></select></label></form>
+      <div class="rejilla rejilla--dos">
+        <figure class="grafico">
+          <div class="grafico__cabeza"><figcaption id="cap-cp-embalse">Volumen útil proyectado de los embalses del SIN por escenario (%)</figcaption><button type="button" class="enlace" data-csv="g-cp-embalse">Descargar CSV</button></div>
+          <div id="g-cp-embalse" class="lienzo"></div>
+          <p class="fuente">Fuente: SIMEM 8d3ccd (proyección de embalse agregado de corto plazo, área SIN), última corrida; valor de la última hora de cada día. Cada línea es un escenario hidrológico del CND, tal como lo nombra SIMEM.</p>
+        </figure>
+        <figure class="grafico">
+          <div class="grafico__cabeza"><figcaption id="cap-cp-balance">Balance energético proyectado del SIN (GWh por día)</figcaption><button type="button" class="enlace" data-csv="g-cp-balance">Descargar CSV</button></div>
+          <div id="g-cp-balance" class="lienzo"></div>
+          <p class="fuente">Fuente: SIMEM 06b8bc (proyección de balance energético de corto plazo, área SIN), última corrida: generación proyectada por tecnología, demanda y déficit, sumados por día para el escenario elegido.</p>
+        </figure>
+      </div>
+    </div>
+  </section>
+  <section id="mediano-plazo" class="seccion">
+    <div class="marco">
+      <h3>Los próximos dos años según el planeamiento energético</h3>
+      <p class="corte" data-corte="mediano"></p>
+      <p class="proposito">Para ver si el CND proyecta riesgo de déficit, cómo evolucionarían las reservas de los embalses y qué costo marginal espera en las 104 semanas siguientes, con el rango entre los percentiles 5 y 95 de su análisis estocástico y sus casos determinísticos.</p>
+      <p class="hallazgo" id="hallazgo-mediano"></p>
+      <div class="rejilla rejilla--dos">
+        <figure class="grafico">
+          <div class="grafico__cabeza"><figcaption id="cap-mp-reservas">Reservas de energía proyectadas del SIN (% de la capacidad útil)</figcaption><button type="button" class="enlace" data-csv="g-mp-reservas">Descargar CSV</button></div>
+          <div id="g-mp-reservas" class="lienzo"></div>
+          <p class="fuente">Fuente: SIMEM 509acf (reservas en porcentaje, estudio energético de mediano plazo), última publicación, área SIN.</p>
+        </figure>
+        <figure class="grafico">
+          <div class="grafico__cabeza"><figcaption id="cap-mp-cmg">Costo marginal proyectado del SIN (USD/kWh)</figcaption><button type="button" class="enlace" data-csv="g-mp-cmg">Descargar CSV</button></div>
+          <div id="g-mp-cmg" class="lienzo"></div>
+          <p class="fuente">Fuente: SIMEM 82ae92 (costo marginal ponderado por barras, estudio energético de mediano plazo), última publicación, área SIN, por semana. SIMEM lo publica en dólares por kWh.</p>
+        </figure>
+      </div>
+      <figure class="grafico">
+        <div class="grafico__cabeza"><figcaption id="cap-mp-demanda">Demanda y déficit proyectados del SIN (GWh por día, promedio de cada semana)</figcaption><button type="button" class="enlace" data-csv="g-mp-demanda">Descargar CSV</button></div>
+        <div id="g-mp-demanda" class="lienzo"></div>
+        <p class="fuente">Fuente: SIMEM 596c1c (demanda, basada en la última proyección de la UPME) y f63b8b (déficit o demanda no atendida diaria promedio por caso), última publicación, área SIN.</p>
+      </figure>
+    </div>
+  </section>
   <section id="sicep" class="seccion">
     <div class="marco">
       <h3>Contratos con entrega futura</h3>
