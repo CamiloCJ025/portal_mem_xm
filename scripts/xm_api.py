@@ -33,6 +33,9 @@ def _vacio(*cols):
 
 RUTAS = {"hourly": "HourlyEntities", "daily": "DailyEntities", "monthly": "MonthlyEntities"}
 HORAS = [f"Values_Hour{h:02d}" for h in range(1, 25)]
+# Segundos sin respuesta de Sinergox antes de reintentar, por intento. Algunas consultas se quedan colgadas y responden al
+# repetirlas: los dos primeros intentos esperan poco y los demás mantienen el margen para una respuesta lenta pero válida.
+ESPERAS_XM = (60, 60, 180, 180, 180)
 MESES_SIN_CACHE = 4      # los últimos meses no se guardan: XM los reliquida y puede cambiarlos
 
 
@@ -58,9 +61,9 @@ class XM:
         self.s.headers.update({"Content-Type": "application/json", "Accept": "application/json"})
 
     def _post(self, ruta: str, cuerpo: dict) -> dict:
-        for intento in range(5):
+        for intento, espera in enumerate(ESPERAS_XM):
             try:
-                r = self.s.post(f"{URL_XM}/{ruta}", json=cuerpo, timeout=180)
+                r = self.s.post(f"{URL_XM}/{ruta}", json=cuerpo, timeout=espera)
                 r.raise_for_status()
                 return r.json()
             except (requests.RequestException, ValueError) as exc:

@@ -365,6 +365,23 @@ def test_cache_guarda_solo_tramos_antiguos_y_completos_de_sistema(monkeypatch, t
     assert len(list(tmp_path.iterdir())) == 1                    # ni el mes en curso ni otras entidades
 
 
+def test_espera_corta_al_inicio_y_larga_en_los_ultimos_reintentos(monkeypatch):
+    esperas = []
+    class Respuesta:
+        def raise_for_status(self): pass
+        def json(self): return {"Items": [1]}
+    def post(url, json, timeout):
+        esperas.append(timeout)
+        if timeout < 180:
+            raise requests.ReadTimeout("sin respuesta")          # consulta colgada, o válida pero lenta
+        return Respuesta()
+    monkeypatch.setattr(xm_api.time, "sleep", lambda s: None)
+    xm = xm_api.XM(hilos=1)
+    monkeypatch.setattr(xm.s, "post", post)
+    assert xm._post("hourly", {"MetricId": "Gene"}) == {"Items": [1]}
+    assert esperas == [60, 60, 180] and xm.fallas == []          # una respuesta lenta no se pierde
+
+
 # ---------------------------------------------------------------- bloques nuevos: comparativos, bolsa por agente, CND mensual, proyecciones
 import pandas as pd  # noqa: E402
 import secciones as SEC  # noqa: E402

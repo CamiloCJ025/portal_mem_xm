@@ -28,7 +28,7 @@ La corrida tarda entre 15 y 40 minutos y el sitio se publica al final.
 | Pronóstico del CND | Bloque "Desempeño del pronóstico oficial de demanda del CND" | Desde el día 1 o 2 aparece el mes anterior |
 | Meses incompletos | Metodología, "Datos incompletos" | Idealmente vacío. Si aparece un mes con días faltantes, ver la guía 5 |
 | Embalses sin agente | Metodología | Vacío. Si aparece uno, ver la receta 3.9 |
-| Duración de la tarea | Actions, tiempo de cada ejecución | Menos de 40 minutos. El límite es 60 (`timeout-minutes` en el flujo) |
+| Duración de la tarea | Actions, tiempo de cada ejecución | Menos de 40 minutos. El límite es 90 (`timeout-minutes` en el flujo) |
 
 ## Revisión cada seis meses o una vez al año
 

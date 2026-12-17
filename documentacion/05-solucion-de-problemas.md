@@ -9,7 +9,7 @@ casi siempre está al final.
 |---|---|---|
 | Falla el paso **Pruebas** | Un cambio reciente rompió un cálculo | Lea qué prueba falló (`FAILED tests/test_portal.py::nombre_de_la_prueba`) y el valor que esperaba. Corrija en una rama y suba un pull request. Mientras tanto el portal sigue con los datos anteriores |
 | Paso **Descargar datos de XM**: `DatosIncompletos: Series clave sin datos: …` | XM no publicó, o la API respondió vacía | Espere unas horas y use **Run workflow**. Si se repite varios días con la misma serie, revise en Sinergox si la métrica cambió de nombre |
-| La ejecución se cancela a los 60 minutos | XM respondió muy lento (en el registro se ven muchos `Read timed out`) | Use **Run workflow** más tarde. Si pasa seguido, suba `timeout-minutes` a 90 en `.github/workflows/actualizar.yml` |
+| La ejecución se cancela a los 90 minutos | XM respondió muy lento (en el registro se ven muchos `Read timed out`) | Use **Run workflow** más tarde. Si pasa seguido, revise en el registro qué métricas se repiten y la espera por intento (`ESPERAS_XM` en `scripts/xm_api.py`) |
 | Paso **Guardar los datos**: `rejected` o `failed to push` | Otro cambio se subió a `main` mientras corría la tarea | Use **Run workflow** otra vez |
 | Falla el paso de publicación (**publicar**) | GitHub Pages desactivado o mal configurado | En **Settings → Pages**, la fuente debe ser **GitHub Actions** |
 
