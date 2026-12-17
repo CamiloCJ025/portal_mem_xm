@@ -28,6 +28,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: main                # siempre la última versión: una reejecución no parte de un commit viejo
 
       - uses: actions/setup-python@v6
         with:
