@@ -351,7 +351,7 @@ button, select, input { font: inherit; color: inherit; }
 /* portada */
 .portada { padding: 3.5rem 0 3rem; background: var(--fondo-suave); border-bottom: 1px solid var(--linea); }
 .portada h1 { max-width: 20ch; font-size: clamp(2rem, 4.6vw, 2.9rem); line-height: 1.1; font-weight: 800; letter-spacing: -.01em; color: var(--navy); }
-.portada__intro { margin: .9rem 0 0; max-width: 70ch; font-size: 1.15rem; line-height: 1.55; color: var(--tinta); opacity: .85; }
+.portada__intro { margin: .9rem 0 0; max-width: 100%; font-size: 1.15rem; line-height: 1.55; color: var(--tinta); opacity: .85; }
 .tiempos { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1.25rem; margin-top: 2.5rem; }
 .tiempo { display: block; padding: 1.25rem 1.4rem; background: var(--tarjeta); border: 1px solid var(--linea); border-top: 5px solid var(--banda-diario); border-radius: 10px; color: inherit; text-decoration: none; }
 .tiempo--mes { border-top-color: var(--banda-mes); } .tiempo--futuro { border-top-color: var(--banda-futuro); }
