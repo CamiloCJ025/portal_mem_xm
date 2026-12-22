@@ -886,7 +886,6 @@
     // portada: embalses y precio de bolsa en el mismo eje de tiempo
     const emTodo = corteDiario(D.embalses, ["actual", "anterior"]);
     const em = conCierre(D.embalses, ["actual", "anterior"]);
-    const pd = conCierre(D.precio.diario, ["bolsa", "max_h"]);
     const pDia = Object.fromEntries(D.precio.diario.x.map((f, i) => [f, D.precio.diario.bolsa[i]]));
     let iCierre = -1; emTodo.x.forEach((f, i) => { if (f <= finMes()) iCierre = i; });
     $("cap-hidro-precio").textContent = `Nivel de los embalses del SIN y precio de bolsa diario, hasta el ${D.meta.corte_diario}; la línea marca el cierre de ${D.meta.mes}`;
@@ -894,12 +893,7 @@
       A("Volumen útil de los embalses (%)", emTodo.actual, C.celeste, { grosor: 2 }),
       L("Precio de bolsa ($/kWh, eje derecho)", emTodo.x.map((f) => pDia[f] ?? null), C.navy, { eje: 2, grosor: 2 })] });
 
-    const escasez = D.escasez || { nombres: {}, diario: {} };
-    const escD = corteDiario(Object.assign({ x: D.precio.diario.x }, escasez.diario), Object.keys(escasez.nombres));
     const cv = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-    G.dibujar($("g-precio-diario"), { x: pd.x, fechas: true, marca: pd.marca, cero: false, dec: 1, suf: " $/kWh", series: [
-      L("Precio de bolsa", pd.bolsa, C.azul, { grosor: 2.2 }), L("Máximo horario", pd.max_h, C.claro, { grosor: 1 }),
-      ...Object.entries(escasez.nombres).map(([m, n]) => L(n, escD[m], cv(ESC_COLOR[m] || "--gris-suave"), { dash: ESC_DASH[m] || true, grosor: 1.5 }))] });
     const pm = D.precio.mensual;
     G.dibujar($("g-precio-mensual"), { x: M(pm.x), dec: 1, suf: " $/kWh", series: [
       B("Este periodo", M(pm.actual), C.azul), B("Año anterior", M(pm.anterior), C.claro)] });
