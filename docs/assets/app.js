@@ -131,7 +131,7 @@
     const sinAnio = (iso) => diaCorto(iso).replace(/ de \d{4}$/, "").replace(/ \d{4}$/, "");
     const hoyIso = new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10);
     const filas = (rs) => `<div class="tiempo__filas">${rs.filter(Boolean).map(([t, f]) => `<div><span>${esc(t)}</span><strong>${esc(f)}</strong></div>`).join("")}</div>`;
-    // tres tarjetas, una por banda de tiempo, en el orden en que XM publica: lo cerrado, lo reciente y lo que viene
+    // tres tarjetas, una por banda de tiempo, en el mismo orden de la página: lo reciente, lo cerrado y lo que viene
     const P = D.proyecciones || {}, cpE = (P.corto || {}).embalse, mpR = (P.mediano || {}).reservas;
     const ultX = (o) => (o && o.x && o.x.length ? o.x[o.x.length - 1] : null);
     const mesAnio = (c) => { const [mm, aa] = c.split("-"); return `${mm} 20${aa}`; };
@@ -140,10 +140,10 @@
     const finUpme = D.demanda && D.demanda.upme && D.demanda.upme.x ? D.demanda.upme.x[D.demanda.upme.x.length - 1] : null;
     const anioFin = [finSicep, finUpme].filter(Boolean).map((c) => +("20" + c.split("-")[1])).concat(mpR ? [+ultX(mpR).slice(0, 4)] : []);
     $("tiempos").innerHTML = [
-      `<a class="tiempo tiempo--mes" href="#mes"><span class="tiempo__rotulo">Mes cerrado</span><span class="tiempo__fecha">${esc(mesLargo(m.corte_tx_iso).toLowerCase())}</span>` +
-        `<p>Liquidación del ASIC (TX) del mes, frente al mismo mes del año anterior y a los últimos 12 meses.</p></a>`,
       `<a class="tiempo tiempo--diario" href="#diario"><span class="tiempo__rotulo">Operación diaria</span><span class="tiempo__fecha">${esc(rangoDiario())}</span>` +
         filas(fechasDiarias().map(([t, f]) => [t, f >= hoyIso ? "hoy" : sinAnio(f)])) + "</a>",
+      `<a class="tiempo tiempo--mes" href="#mes"><span class="tiempo__rotulo">Mes cerrado</span><span class="tiempo__fecha">${esc(mesLargo(m.corte_tx_iso).toLowerCase())}</span>` +
+        `<p>Liquidación del ASIC (TX) del mes, frente al mismo mes del año anterior y a los últimos 12 meses.</p></a>`,
       `<a class="tiempo tiempo--futuro" href="#futuro"><span class="tiempo__rotulo">Proyecciones</span><span class="tiempo__fecha">${anioFin.length ? `corto plazo a ${Math.max(...anioFin)}` : "próximos meses"}</span>` +
         filas([cpE && ["Corto plazo del CND", `hasta ${sinAnio(ultX(cpE))}`], mpR && ["Mediano plazo energético", `hasta ${mesCorto(ultX(mpR))}`],
           finSicep && ["Contratos con entrega futura", `hasta ${mesAnio(finSicep)}`], finUpme && ["Escenarios de demanda de la UPME", `hasta ${mesAnio(finUpme)}`]]) + "</a>",
@@ -1151,8 +1151,16 @@
     document.querySelectorAll("main .seccion[id]").forEach((s) => obs.observe(s));
     const regla = [...document.querySelectorAll(".regla a")];
     const obsB = new IntersectionObserver((entradas) => entradas.forEach((en) => {
-      if (en.isIntersecting) regla.forEach((a) => a.setAttribute("aria-current", a.hash === "#" + en.target.id ? "true" : "false"));
+      if (!en.isIntersecting) return;
+      regla.forEach((a) => a.setAttribute("aria-current", a.hash === "#" + en.target.id ? "true" : "false"));
+      document.body.dataset.banda = en.target.id;
     }), { rootMargin: "-30% 0px -65% 0px" });
+    // un enlace de la regla abre de inmediato el menú de su banda
+    regla.forEach((a) => a.addEventListener("click", () => { document.body.dataset.banda = a.hash.slice(1); }));
+    // alto del encabezado fijo: lo usan la barra fija de cada banda y el desplazamiento a las anclas
+    const enc = document.querySelector(".encabezado");
+    const altoEnc = () => document.documentElement.style.setProperty("--alto-encabezado", enc.offsetHeight + "px");
+    altoEnc(); if (window.ResizeObserver) new ResizeObserver(altoEnc).observe(enc);
     document.querySelectorAll("main .banda[id]").forEach((b) => obsB.observe(b));
     let t;
     window.addEventListener("resize", () => { clearTimeout(t); t = setTimeout(() => D && graficos(), 150); });
@@ -1164,8 +1172,9 @@
   marcarPeriodo(); marcarTema(); controles();
   fetch("data/mem.json", { cache: "no-cache" })
     .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
-    .then((d) => { D = d; textos(); bandas(); estatuto(); graficos(); })
+    .then((d) => { D = d; textos(); bandas(); estatuto(); graficos(); document.body.classList.remove("cargando"); })
     .catch(() => {
+      document.body.classList.remove("cargando");
       $("titular-principal").textContent = "No se pudieron cargar los datos";
       $("contexto").textContent = "Vuelva a cargar la página en unos minutos. Si el problema sigue, revise la última ejecución de la tarea de actualización en GitHub (Actions).";
     });

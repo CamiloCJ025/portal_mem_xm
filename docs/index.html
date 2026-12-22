@@ -17,7 +17,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/estilo.css">
 </head>
-<body>
+<body class="cargando">
 <a class="saltar" href="#contenido">Ir al contenido</a>
 
 <header class="encabezado">
@@ -32,29 +32,30 @@
   </div>
   <nav class="marco navegacion" aria-label="Secciones">
     <ul>
-      <li class="navegacion__grupo"><a href="#comparativo-op">Comparativo operativo</a></li>
-      <li><a href="#reciente">Hidrología y generación</a></li>
-      <li><a href="#operacion">Despacho e intercambios</a></li>
-      <li><a href="#termicas">Térmicas</a></li>
-      <li><a href="#pruebas">Pruebas</a></li>
-      <li><a href="#comparativo-com">Comparativo de precios</a></li>
-      <li><a href="#precio-dia">Precio horario</a></li>
-      <li><a href="#bolsa-agentes">Compras y ventas en bolsa</a></li>
-      <li class="navegacion__grupo"><a href="#precio">Precio de bolsa</a></li>
-      <li><a href="#contratos">Contratos</a></li>
-      <li><a href="#hidrologia">Hidrología</a></li>
-      <li><a href="#demanda">Demanda</a></li>
-      <li><a href="#cnd">Pronóstico CND</a></li>
-      <li><a href="#generacion">Generación</a></li>
-      <li><a href="#disponibilidad">Disponibilidad</a></li>
-      <li><a href="#agentes">Agentes</a></li>
-      <li><a href="#transacciones">Transacciones</a></li>
-      <li><a href="#restricciones">Restricciones</a></li>
-      <li class="navegacion__grupo"><a href="#corto-plazo">Corto plazo</a></li>
-      <li><a href="#mediano-plazo">Mediano plazo</a></li>
-      <li><a href="#sicep">Contratos futuros</a></li>
-      <li><a href="#upme">Proyección de demanda</a></li>
-      <li class="navegacion__grupo"><a href="#metodologia">Metodología</a></li>
+      <li data-banda="diario"><a href="#comparativo-op">Comparativo operativo</a></li>
+      <li data-banda="diario"><a href="#reciente">Hidrología y generación</a></li>
+      <li data-banda="diario"><a href="#operacion">Despacho e intercambios</a></li>
+      <li data-banda="diario"><a href="#termicas">Térmicas</a></li>
+      <li data-banda="diario"><a href="#pruebas">Pruebas</a></li>
+      <li data-banda="diario" class="navegacion__corte"><a href="#comparativo-com">Comparativo de precios</a></li>
+      <li data-banda="diario"><a href="#precio-dia">Precio horario</a></li>
+      <li data-banda="diario"><a href="#costos-dia">Restricciones diarias</a></li>
+      <li data-banda="diario"><a href="#bolsa-agentes">Compras y ventas en bolsa</a></li>
+      <li data-banda="mes"><a href="#precio">Precio de bolsa</a></li>
+      <li data-banda="mes"><a href="#contratos">Contratos</a></li>
+      <li data-banda="mes"><a href="#hidrologia">Hidrología</a></li>
+      <li data-banda="mes"><a href="#demanda">Demanda</a></li>
+      <li data-banda="mes"><a href="#cnd">Pronóstico CND</a></li>
+      <li data-banda="mes"><a href="#generacion">Generación</a></li>
+      <li data-banda="mes"><a href="#disponibilidad">Disponibilidad</a></li>
+      <li data-banda="mes"><a href="#agentes">Agentes</a></li>
+      <li data-banda="mes"><a href="#transacciones">Transacciones</a></li>
+      <li data-banda="mes"><a href="#restricciones">Restricciones</a></li>
+      <li data-banda="futuro"><a href="#corto-plazo">Corto plazo</a></li>
+      <li data-banda="futuro"><a href="#mediano-plazo">Mediano plazo</a></li>
+      <li data-banda="futuro"><a href="#sicep">Contratos futuros</a></li>
+      <li data-banda="futuro"><a href="#upme">Proyección de demanda</a></li>
+      <li class="navegacion__metodo"><a href="#metodologia">Metodología</a></li>
     </ul>
   </nav>
 </header>
@@ -64,7 +65,6 @@
     <div class="marco">
       <h1 id="titular-principal">Seguimiento al Mercado de Energía Mayorista y al SIN</h1>
       <p class="portada__intro" id="contexto">Variables operativas y comerciales del MEM publicadas por XM como CND y ASIC, cada una con su rezago de publicación: operación del SIN de los últimos días, transacciones liquidadas del mes cerrado y resultados del planeamiento operativo y energético.</p>
-      <div class="tiempos" id="tiempos"></div>
       <h2 class="portada__sub">Resumen</h2>
       <div class="presidencia" id="presidencia"></div>
       <p class="portada__titular" id="portada-titular"></p>
@@ -75,6 +75,9 @@
           <p class="fuente">Fuente: XM Sinergox: PorcVoluUtilDiar (volumen útil) y PrecBolsNaci (precio de bolsa, promedio diario de los precios horarios). La línea vertical marca el cierre del mes del informe: a la izquierda, la banda del mes cerrado; a la derecha, los días posteriores.</p>
         </figure>
       </div>
+      <h2 class="portada__sub">Horizontes del informe</h2>
+      <p class="portada__nota">Cada horizonte tiene su propia fecha de corte, porque XM publica cada variable con un rezago distinto.</p>
+      <div class="tiempos" id="tiempos"></div>
     </div>
   </section>
 
@@ -84,11 +87,11 @@
         <div class="banda__texto">
           <h2 id="t-diario" class="banda__titulo">Operación diaria</h2>
           <p class="banda__fecha" id="fecha-diario"></p>
-          <p class="banda__alcance" id="alcance-diario"></p>
         </div>
         <div class="segmentado" role="group" aria-label="Días"><span class="segmentado__rotulo">Días</span><button type="button" data-ventana="15">15</button><button type="button" data-ventana="30">30</button><button type="button" data-ventana="45">45</button></div>
       </div>
     </div>
+    <div class="marco"><p class="banda__alcance" id="alcance-diario"></p></div>
   <div class="subbanda" id="operativa">
     <div class="marco">
       <h3 class="subbanda__titulo">Información operativa</h3>
@@ -116,12 +119,6 @@
       <h3 id="t-reciente">Hidrología, demanda y generación diaria</h3>
       <p class="proposito">Seguimiento diario de la demanda del SIN, la hidrología, la generación por tecnología y la disponibilidad real por planta.</p>
       <p class="corte" id="reciente-corte"></p>
-      <form class="filtros" onsubmit="return false">
-        
-        <label>Tecnología<select id="fr-tec"><option value="">Todas</option></select></label>
-        <label class="filtros__buscar">Buscar planta o agente<input type="search" id="fr-buscar" placeholder="Nombre de la planta o del agente" autocomplete="off"></label>
-      </form>
-
       <div class="rejilla rejilla--dos">
         <figure class="grafico">
           <div class="grafico__cabeza"><figcaption>Demanda y generación diaria del SIN (GWh)</figcaption><button type="button" class="enlace" data-csv="g-r-demanda">Descargar CSV</button></div>
@@ -140,6 +137,11 @@
           <div id="g-embalse-agentes" class="barras-h"></div>
           <p class="fuente">Fuente: XM Sinergox: VoluUtilDiarEner y CapaUtilDiarEner por embalse. Cada embalse se asigna a la central que lo usa con una tabla propia de este portal, y la central a su agente según ListadoRecursos; el agente se muestra por su grupo (prefijo de código SIC). Al lado de cada porcentaje, la capacidad útil de ese agente.</p>
         </figure>
+      <form class="filtros" onsubmit="return false">
+        <label>Tecnología<select id="fr-tec"><option value="">Todas</option></select></label>
+        <label class="filtros__buscar">Buscar planta o agente<input type="search" id="fr-buscar" placeholder="Nombre de la planta o del agente" autocomplete="off"></label>
+        <p class="filtros__alcance">Filtra la disponibilidad y la generación por tecnología, la tabla y el detalle por planta, y en el detalle del día las plantas con mayor cambio de disponibilidad y los precios de oferta.</p>
+      </form>
       <div class="rejilla rejilla--dos">
         <figure class="grafico">
           <div class="grafico__cabeza"><figcaption id="cap-r-disp-tec">Disponibilidad real diaria por tecnología (MW)</figcaption><button type="button" class="enlace" data-csv="g-r-disp-tec">Descargar CSV</button></div>
@@ -154,7 +156,7 @@
       </div>
       <figure class="grafico">
         <div class="grafico__cabeza"><figcaption id="cap-r-plantas">Disponibilidad diaria por planta</figcaption><button type="button" class="enlace" data-csv="t-r-plantas">Descargar CSV</button></div>
-        <p class="ayuda">Elija una planta en la tabla para ver su detalle diario. Clic en un encabezado para ordenar. La tabla usa los filtros de tecnología y búsqueda de arriba.</p>
+        <p class="ayuda">Elija una planta en la tabla para ver su detalle diario. Clic en un encabezado para ordenar.</p>
         <div id="t-r-plantas" class="tabla tabla--alta"></div>
         <p class="fuente">Fuente: XM Sinergox: DispoReal, Gene, GeneSeguridad y CapEfecNeta por recurso; nombre, agente y tecnología según ListadoRecursos y ListadoAgentes. Generación promedio en MW = energía del día ÷ 24 h.</p>
       </figure>
@@ -202,12 +204,12 @@
       <div class="tarjeta">
       <h3>Generación térmica despachada centralmente: en mérito, fuera de mérito y despacho ideal</h3>
       <p class="hallazgo" id="hallazgo-termicas"></p>
+      <p class="proposito">Número de plantas térmicas en operación, generación en mérito y fuera de mérito frente al despacho ideal, la generación programada, la disponibilidad, la ENFICC y las OEF.</p>
       <p class="corte" data-corte="termicas"></p>
-        <p class="proposito">Número de plantas térmicas en operación, generación en mérito y fuera de mérito frente al despacho ideal, la generación programada, la disponibilidad, la ENFICC y las OEF.</p>
         <form class="filtros" onsubmit="return false">
-          
           <label>Combustible<select id="ft-comb"><option value="">Todos</option></select></label>
           <label class="filtros__buscar">Buscar planta o agente<input type="search" id="ft-buscar" placeholder="Nombre de la planta o del agente" autocomplete="off"></label>
+          <p class="filtros__alcance">Filtra las cifras, los tres gráficos y la tabla de esta sección.</p>
         </form>
         <dl class="cifras cifras--fila" id="cifras-termicas"></dl>
         <figure class="grafico">
@@ -229,7 +231,7 @@
         </div>
         <figure class="grafico">
           <div class="grafico__cabeza"><figcaption id="cap-t-tabla">Plantas térmicas en la ventana</figcaption><button type="button" class="enlace" data-csv="t-termicas">Descargar CSV</button></div>
-          <p class="ayuda">Clic en un encabezado para ordenar. La tabla usa los filtros de combustible y búsqueda de arriba.</p>
+          <p class="ayuda">Clic en un encabezado para ordenar.</p>
           <div id="t-termicas" class="tabla tabla--alta"></div>
           <p class="fuente">Fuente: XM Sinergox, por recurso térmico: Gene, GeneIdea, GeneFueraMerito y GeneProgDesp; agente según ListadoAgentes y combustible según ListadoRecursos.</p>
         </figure>
@@ -241,20 +243,20 @@
       <div class="tarjeta">
       <h3>Pruebas de disponibilidad de plantas</h3>
       <p class="hallazgo" id="hallazgo-pruebas"></p>
+      <p class="proposito">Plantas con pruebas de disponibilidad programadas por el agente o por el CND y horas en prueba; una planta en prueba puede no estar disponible para el despacho económico.</p>
       <p class="corte" data-corte="pruebas"></p>
-        <p class="proposito">Plantas con pruebas de disponibilidad programadas por el agente o por el CND y horas en prueba; una planta en prueba puede no estar disponible para el despacho económico.</p>
         <dl class="cifras cifras--fila" id="cifras-pruebas"></dl>
         <figure class="grafico">
           <div class="grafico__cabeza"><figcaption id="cap-pruebas-dia">Plantas con prueba de disponibilidad programada por día</figcaption><button type="button" class="enlace" data-csv="g-pruebas-dia">Descargar CSV</button></div>
           <div id="g-pruebas-dia" class="lienzo"></div>
           <p class="fuente">Fuente: SIMEM D387AB: bandera para pruebas de disponibilidad por planta y hora. Se cuentan las plantas con al menos una hora marcada como prueba programada.</p>
         </figure>
-        <form class="filtros" onsubmit="return false">
-          <label>Tecnología<select id="fp-tec"><option value="">Todas</option></select></label>
-          <label class="filtros__buscar">Buscar planta o agente<input type="search" id="fp-buscar" placeholder="Nombre de la planta o del agente" autocomplete="off"></label>
-        </form>
         <figure class="grafico">
           <div class="grafico__cabeza"><figcaption id="cap-pruebas">Plantas con banderas de pruebas</figcaption><button type="button" class="enlace" data-csv="t-pruebas">Descargar CSV</button></div>
+          <form class="filtros filtros--compacto" onsubmit="return false">
+            <label>Tecnología<select id="fp-tec"><option value="">Todas</option></select></label>
+            <label class="filtros__buscar">Buscar planta o agente<input type="search" id="fp-buscar" placeholder="Nombre de la planta o del agente" autocomplete="off"></label>
+          </form>
           <p class="ayuda">Clic en un encabezado para ordenar.</p>
           <div id="t-pruebas" class="tabla tabla--alta"></div>
           <p class="fuente">Fuente: SIMEM D387AB (pruebas programadas por el agente, ventana de 92 días) y SIMEM 51fea2 (banderas de pruebas de disponibilidad programadas en la operación por el CND, último año, sin las horas sin evento); nombre, agente y tecnología según ListadoRecursos de XM Sinergox.</p>
@@ -377,14 +379,11 @@
         <div class="banda__texto">
           <h2 id="t-mes" class="banda__titulo">Mes cerrado</h2>
           <p class="banda__fecha" id="fecha-mes"></p>
-          <p class="banda__alcance" id="alcance-mes"></p>
         </div>
         <div class="segmentado" role="group" aria-label="Meses"><span class="segmentado__rotulo">Meses</span><button type="button" data-periodo="3">3</button><button type="button" data-periodo="6">6</button><button type="button" data-periodo="12">12</button></div>
       </div>
     </div>
-    <nav class="marco temas" aria-label="Temas del mes cerrado">
-      <a href="#precio">Precio</a><a href="#contratos">Contratos</a><a href="#hidrologia">Hidrología</a><a href="#demanda">Demanda</a><a href="#cnd">Pronóstico CND</a><a href="#generacion">Generación</a><a href="#disponibilidad">Disponibilidad</a><a href="#agentes">Agentes</a><a href="#transacciones">Transacciones</a><a href="#restricciones">Restricciones</a>
-    </nav>
+    <div class="marco"><p class="banda__alcance" id="alcance-mes"></p></div>
   <section class="seccion seccion--indicadores" aria-label="Indicadores del mes">
     <div class="marco">
       <div class="tablero" id="kpis"></div>
@@ -478,7 +477,8 @@
         </figure>
       <p class="hallazgo hallazgo--menor" data-titular="demanda_real"></p>
       <figure class="grafico">
-          <div class="grafico__cabeza"><figcaption>Demanda real del sistema por tipo de mercado (GWh)</figcaption><div class="segmentado segmentado--chico" role="group" aria-label="Vista"><button type="button" data-vistadem="mensual">Mensual</button><button type="button" data-vistadem="diaria">Diaria</button></div><button type="button" class="enlace" data-csv="g-demanda-real">Descargar CSV</button></div>
+          <div class="grafico__cabeza"><figcaption>Demanda real del sistema por tipo de mercado (GWh)</figcaption><button type="button" class="enlace" data-csv="g-demanda-real">Descargar CSV</button></div>
+          <div class="vista"><div class="segmentado segmentado--chico" role="group" aria-label="Vista"><button type="button" data-vistadem="mensual">Mensual</button><button type="button" data-vistadem="diaria">Diaria</button></div></div>
           <div id="g-demanda-real" class="lienzo"></div>
           <p class="fuente">Fuente: XM Sinergox: DemaReal, DemaRealReg y DemaRealNoReg (demanda de usuarios regulados y no regulados del SIN, sin alumbrado público). La línea del año anterior es DemaReal total; la parte que XM no desagrega en regulada y no regulada se informa en el texto, no como barra.</p>
         </figure>
@@ -491,8 +491,8 @@
       <div class="tarjeta">
       <h3>Desempeño del pronóstico oficial de demanda del CND</h3>
       <p class="hallazgo" id="hallazgo-cnd"></p>
+      <p class="proposito">Error del pronóstico oficial de demanda del CND frente a la demanda real del mes. SIMEM lo publica el día 1 de cada mes para el mes anterior completo.</p>
       <p class="corte" data-corte="cnd"></p>
-        <p class="proposito">Error del pronóstico oficial de demanda del CND frente a la demanda real del mes. SIMEM lo publica el día 1 de cada mes para el mes anterior completo.</p>
         <dl class="cifras cifras--fila" id="cifras-cnd"></dl>
         <figure class="grafico">
           <div class="grafico__cabeza"><figcaption id="cap-cnd-horas">Perfil horario promedio del mes: pronóstico del CND y demanda real (MWh)</figcaption><button type="button" class="enlace" data-csv="g-cnd-horas">Descargar CSV</button></div>
@@ -539,7 +539,8 @@
       <p class="hallazgo hallazgo--menor" data-titular="tecnologia"></p>
       <div class="rejilla rejilla--lateral">
         <figure class="grafico">
-          <div class="grafico__cabeza"><figcaption id="cap-matriz">Generación real mensual</figcaption><div class="segmentado segmentado--chico" role="group" aria-label="Agrupar por"><button type="button" data-agrupa="tec">Tecnología</button><button type="button" data-agrupa="fuente">Energético</button></div><div class="segmentado segmentado--chico" role="group" aria-label="Unidad"><button type="button" data-unidad="gwh">GWh</button><button type="button" data-unidad="pct">%</button></div><button type="button" class="enlace" data-csv="g-matriz">Descargar CSV</button></div>
+          <div class="grafico__cabeza"><figcaption id="cap-matriz">Generación real mensual</figcaption><button type="button" class="enlace" data-csv="g-matriz">Descargar CSV</button></div>
+          <div class="vista"><div class="segmentado segmentado--chico" role="group" aria-label="Agrupar por"><button type="button" data-agrupa="tec">Tecnología</button><button type="button" data-agrupa="fuente">Energético</button></div><div class="segmentado segmentado--chico" role="group" aria-label="Unidad"><button type="button" data-unidad="gwh">GWh</button><button type="button" data-unidad="pct">%</button></div></div>
           <div id="g-matriz" class="lienzo"></div>
           <p class="fuente">Fuente: XM Sinergox: Gene por recurso; tecnología y combustible según ListadoRecursos.</p>
         </figure>
@@ -671,11 +672,11 @@
         <h4>De las restricciones sin alivios a las aliviadas</h4>
         <p class="proposito">Conceptos que explican el paso de las restricciones sin alivios a las restricciones aliviadas del mes: cargos adicionados y alivios.</p>
         <p class="hallazgo hallazgo--menor" id="hallazgo-puente"></p>
-        <form class="filtros" onsubmit="return false">
-          <label>Mes<select id="f-puente-mes"></select></label>
-        </form>
         <figure class="grafico">
           <div class="grafico__cabeza"><figcaption id="cap-puente">Puente de las restricciones del mes (miles de millones de COP)</figcaption><button type="button" class="enlace" data-csv="g-puente">Descargar CSV</button></div>
+          <form class="filtros filtros--compacto" onsubmit="return false">
+            <label>Mes<select id="f-puente-mes"></select></label>
+          </form>
           <div id="g-puente" class="barras-h barras-h--puente"></div>
           <p class="fuente">Fuente: XM Sinergox: RestSinAliv y RestAliv del sistema. SIMEM 35d7ef: conceptos adicionados a través de restricciones, última versión de cada día, con el signo con que SIMEM los publica. Lo que esos conceptos no explican se muestra como diferencia, sin repartir. Solo meses con todos los días publicados en SIMEM.</p>
         </figure>
@@ -691,19 +692,18 @@
         <div class="banda__texto">
           <h2 id="t-futuro" class="banda__titulo">Proyecciones</h2>
           <p class="banda__fecha" id="fecha-futuro"></p>
-          <p class="banda__alcance" id="alcance-futuro"></p>
         </div>
         <div class="segmentado" role="group" aria-label="Horizonte"><span class="segmentado__rotulo">Horizonte</span><button type="button" data-hsicep="12">12 meses</button><button type="button" data-hsicep="24">24 meses</button><button type="button" data-hsicep="60">60 meses</button></div>
       </div>
     </div>
+    <div class="marco"><p class="banda__alcance" id="alcance-futuro"></p></div>
   <section id="corto-plazo" class="seccion">
     <div class="marco">
       <div class="tarjeta">
       <h3>Proyección de corto plazo del CND</h3>
       <p class="hallazgo" id="hallazgo-corto"></p>
-      <p class="corte" data-corte="corto"></p>
       <p class="proposito">Embalse agregado y balance energético proyectados por el CND para el SIN en su corrida semanal de corto plazo, por escenario hidrológico.</p>
-      <form class="filtros" onsubmit="return false"><label>Escenario del CND<select id="fc-caso"></select></label></form>
+      <p class="corte" data-corte="corto"></p>
       <div class="rejilla rejilla--dos">
         <figure class="grafico">
           <div class="grafico__cabeza"><figcaption id="cap-cp-embalse">Volumen útil proyectado de los embalses del SIN por escenario (%)</figcaption><button type="button" class="enlace" data-csv="g-cp-embalse">Descargar CSV</button></div>
@@ -712,6 +712,7 @@
         </figure>
         <figure class="grafico">
           <div class="grafico__cabeza"><figcaption id="cap-cp-balance">Balance energético proyectado del SIN (GWh por día)</figcaption><button type="button" class="enlace" data-csv="g-cp-balance">Descargar CSV</button></div>
+          <form class="filtros filtros--compacto" onsubmit="return false"><label>Escenario del CND<select id="fc-caso"></select></label></form>
           <div id="g-cp-balance" class="lienzo"></div>
           <p class="fuente">Fuente: SIMEM 06b8bc (proyección de balance energético de corto plazo, área SIN), última corrida: generación proyectada por tecnología, demanda y déficit, sumados por día para el escenario elegido.</p>
         </figure>
@@ -724,8 +725,8 @@
       <div class="tarjeta">
       <h3>Planeamiento energético de mediano plazo: déficit, reservas y costo marginal</h3>
       <p class="hallazgo" id="hallazgo-mediano"></p>
-      <p class="corte" data-corte="mediano"></p>
       <p class="proposito">Déficit, reservas y costo marginal proyectados por el CND a 104 semanas: promedio y percentiles 5 y 95 del análisis estocástico, y casos determinísticos.</p>
+      <p class="corte" data-corte="mediano"></p>
       <div class="rejilla rejilla--dos">
         <figure class="grafico">
           <div class="grafico__cabeza"><figcaption id="cap-mp-reservas">Reservas de energía proyectadas del SIN (% de la capacidad útil)</figcaption><button type="button" class="enlace" data-csv="g-mp-reservas">Descargar CSV</button></div>
@@ -751,8 +752,8 @@
       <div class="tarjeta">
       <h3>Precios de contratos con entrega futura: SICEP y bilaterales</h3>
       <p class="hallazgo" data-titular="futuro"></p>
+      <p class="proposito">Precios de la energía contratada para entregas futuras en las convocatorias del SICEP para el mercado regulado y en los contratos entre agentes, y su dispersión entre comercializadores.</p>
       <p class="corte" data-corte="sicep"></p>
-        <p class="proposito">Precios de la energía contratada para entregas futuras en las convocatorias del SICEP para el mercado regulado y en los contratos entre agentes, y su dispersión entre comercializadores.</p>
         <p class="hallazgo hallazgo--menor" id="hallazgo-sicep"></p>
         <dl class="cifras cifras--fila" id="cifras-sicep"></dl>
         <figure class="grafico">
@@ -765,12 +766,12 @@
           <div id="g-sicep-horario" class="lienzo"></div>
           <p class="fuente">Fuente: SIMEM 3cf0d1: precios horarios futuros de los contratos de convocatorias del SICEP para el mercado regulado, última publicación. Promedio de 12 meses = promedio simple del PPP de cada hora en los 12 meses siguientes.</p>
         </figure>
-        <form class="filtros" onsubmit="return false">
-          <label>Vinculación<select id="fs-vinc"><option value="">Todas</option></select></label>
-          <label class="filtros__buscar">Buscar comercializador<input type="search" id="fs-com" placeholder="Nombre o código SIC" autocomplete="off"></label>
-        </form>
         <figure class="grafico">
           <div class="grafico__cabeza"><figcaption id="cap-sicep-com">Precios por comercializador</figcaption><button type="button" class="enlace" data-csv="t-sicep-com">Descargar CSV</button></div>
+          <form class="filtros filtros--compacto" onsubmit="return false">
+            <label>Vinculación<select id="fs-vinc"><option value="">Todas</option></select></label>
+            <label class="filtros__buscar">Buscar comercializador<input type="search" id="fs-com" placeholder="Nombre o código SIC" autocomplete="off"></label>
+          </form>
           <p class="ayuda">Clic en un encabezado para ordenar.</p>
           <div id="t-sicep-com" class="tabla tabla--alta"></div>
           <p class="fuente">Fuente: SIMEM dac3c5: precios futuros de los contratos de convocatorias del SICEP para el mercado regulado por comercializador, última publicación. PPP de 12 meses = promedio simple de los PPP mensuales publicados (SIMEM no publica la energía por mes en este conjunto).</p>
@@ -783,6 +784,7 @@
       <div class="tarjeta">
       <h3>Proyección de demanda de la UPME</h3>
       <p class="hallazgo" data-titular="upme"></p>
+      <p class="proposito">Demanda real del SIN de los últimos 12 meses y escenarios bajo, medio y alto de la UPME para el horizonte elegido.</p>
       <figure class="grafico">
           <div class="grafico__cabeza"><figcaption id="cap-upme">Demanda real del SIN y proyección de la UPME (GWh por mes)</figcaption><button type="button" class="enlace" data-csv="g-upme">Descargar CSV</button></div>
           <div id="g-upme" class="lienzo"></div>

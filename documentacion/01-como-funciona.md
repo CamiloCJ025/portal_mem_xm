@@ -88,18 +88,40 @@ Regla del JSON: un número que no existe se guarda como `null` (en Python, `None
 ## Cómo está armada la página
 
 ```
+<header class="encabezado">                     ← fijo arriba
+  <nav class="regla">                           ← 1.er nivel: las tres bandas con su fecha de corte
+  <nav class="navegacion">                      ← 2.º nivel: solo las secciones de la banda visible
+    <li data-banda="diario|mes|futuro">         ← app.js marca body[data-banda] según la banda en pantalla
+<section id="inicio" class="portada">           ← resumen (cifras), gráfico principal y horizontes del informe
 <div class="banda" id="diario">                 ← banda (Operación diaria, Mes cerrado o Proyecciones)
+  <div class="banda__cabeza">                   ← barra fija mientras se recorre la banda: título, fecha y su control
+  <p class="banda__alcance">                    ← alcance del control (no queda fijo)
   <div class="subbanda" id="operativa">         ← solo en Operación diaria: operativa o comercial
-  <section id="reciente" class="seccion">       ← un bloque; su id es el ancla del menú
+  <section id="reciente" class="seccion">       ← un módulo; su id es el ancla del menú
     <div class="marco"><div class="tarjeta">
-      <h3>Título técnico del bloque</h3>
+      <h3>Título técnico del módulo</h3>
       <p class="hallazgo" id="…">               ← titular que sale de los datos (lo llena app.js)
-      <p class="proposito">…</p>                ← para qué sirve el bloque
+      <p class="proposito">…</p>                ← para qué sirve el módulo
+      <p class="corte">…</p>                    ← fecha de corte propia, si la tiene
+      <form class="filtros">                    ← justo encima de lo que filtra; .filtros__alcance si no es obvio
+      <dl class="cifras cifras--fila">          ← cifras del módulo
       <figure class="grafico">
-        <figcaption id="cap-…">                 ← nombre del gráfico
+        <div class="grafico__cabeza"><figcaption id="cap-…"> + "Descargar CSV" a la derecha
+        <div class="vista">                     ← botones de vista del gráfico (GWh/%, mensual/diaria), si los tiene
         <div id="g-…" class="lienzo"></div>    ← aquí dibuja graficos.js
         <p class="fuente">Fuente: …</p>
 ```
 
+Reglas para que la página siga ordenada:
+
+- Todo módulo sigue el mismo orden: título, titular, propósito, corte, filtros, cifras, gráficos, tabla y fuente.
+- Un filtro va justo encima de lo que filtra. Si filtra solo una tabla, va dentro de la figura de esa tabla
+  (`filtros filtros--compacto`). Si alcanza otros módulos, dígalo en `<p class="filtros__alcance">`.
+- Un bloque dentro de un módulo (como "Detalle del día" o el puente de restricciones) se separa con una regla
+  (`.bloque`), no con otra caja.
+- Los tamaños de letra y los espacios salen de las variables `--t-…` y `--e…` al comienzo de `estilo.css`;
+  no escriba tamaños sueltos.
+
 `app.js` arranca así: descarga `data/mem.json` → `textos()` (portada y titulares) → `bandas()` (fechas de cada banda)
 → `graficos()`, que llama a una función por bloque (`reciente()`, `termicas()`, `comparativos()`, `bolsaAgentes()`…).
+Mientras llega el JSON, `body.cargando` muestra "Cargando datos de XM…" en los contenedores vacíos.

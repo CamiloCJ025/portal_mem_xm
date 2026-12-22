@@ -19,7 +19,7 @@ Los textos fijos están en `docs/index.html`.
 | Texto de propósito | `<p class="proposito">` debajo del título |
 | Nombre de un gráfico | `<figcaption>` (si tiene `id="cap-…"`, `app.js` puede sobrescribirlo: busque ese id en `app.js`) |
 | Fuente de un gráfico | `<p class="fuente">` |
-| Menú superior | `<nav class="marco navegacion">`, al comienzo del archivo |
+| Menú superior | `<nav class="marco navegacion">`, al comienzo del archivo. Cada `<li>` lleva `data-banda="diario"`, `"mes"` o `"futuro"`: el menú solo muestra los de la banda que está en pantalla. Una sección nueva necesita su `<li>` con la banda correcta |
 | Metodología | `<dl>` dentro de `<section id="metodologia">`, al final |
 
 Comprobación: recargue http://localhost:8000. No hace falta correr el script de datos.
